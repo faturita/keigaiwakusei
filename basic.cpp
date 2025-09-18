@@ -239,19 +239,36 @@ int main()
     };
 
     // This will identify our vertex buffer
-    GLuint vertexbuffer;
+    //GLuint vertexbuffer;
     // Generate 1 buffer, put the resulting identifier in vertexbuffer
-    glGenBuffers(1, &vertexbuffer);
+    //glGenBuffers(1, &vertexbuffer);
     // The following commands will talk about our 'vertexbuffer' buffer
-    glBindBuffer(GL_ARRAY_BUFFER, vertexbuffer);
+    //glBindBuffer(GL_ARRAY_BUFFER, vertexbuffer);
     // Give our vertices to OpenGL.
-    glBufferData(GL_ARRAY_BUFFER, sizeof(g_vertex_buffer_data), g_vertex_buffer_data, GL_STATIC_DRAW);
+    //glBufferData(GL_ARRAY_BUFFER, sizeof(g_vertex_buffer_data), g_vertex_buffer_data, GL_STATIC_DRAW);
 
 
     GLuint axisVBO;
     glGenBuffers(1, &axisVBO);
     glBindBuffer(GL_ARRAY_BUFFER, axisVBO);
     glBufferData(GL_ARRAY_BUFFER, sizeof(axisVertices), axisVertices, GL_STATIC_DRAW);
+
+    static const GLfloat floorVertices[] = {
+        // positions           // texture coords
+        -10.0f, -1.0f, -10.0f,   0.0f, 0.0f,
+        10.0f, -1.0f, -10.0f,   10.0f, 0.0f,
+        10.0f, -1.0f,  10.0f,   10.0f, 10.0f,
+
+        -10.0f, -1.0f, -10.0f,   0.0f, 0.0f,
+        10.0f, -1.0f,  10.0f,   10.0f, 10.0f,
+        -10.0f, -1.0f,  10.0f,   0.0f, 10.0f
+    };
+
+
+    GLuint vertexbuffer;
+    glGenBuffers(1, &vertexbuffer);
+    glBindBuffer(GL_ARRAY_BUFFER, vertexbuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(floorVertices), floorVertices, GL_STATIC_DRAW);
 
     // Or, for an ortho camera :
     //glm::mat4 Projection = glm::ortho(-10.0f,10.0f,-10.0f,10.0f,0.0f,100.0f); // In world coordinates
@@ -267,9 +284,6 @@ int main()
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         glUseProgram(programID);
-
-
-
 
         float cameraSpeed = 0.05f; // adjust as needed
         if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
@@ -307,22 +321,40 @@ int main()
         // This is done in the main loop since each model will have a different MVP matrix (At least for the M part)
         glUniformMatrix4fv(MatrixID, 1, GL_FALSE, &mvp[0][0]);
 
+        // Bind texture
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, floorTexture);
+        GLuint texID = glGetUniformLocation(programID, "myTextureSampler");
+        glUniform1i(texID, 0);
 
         // Draw nothing, see you in tutorial 2 !
         // 1st attribute buffer : vertices
+        // glEnableVertexAttribArray(0);
+        // glBindBuffer(GL_ARRAY_BUFFER, vertexbuffer);
+        // glVertexAttribPointer(
+        //    0,                  // attribute 0. No particular reason for 0, but must match the layout in the shader.
+        //    3,                  // size
+        //    GL_FLOAT,           // type
+        //    GL_FALSE,           // normalized?
+        //    0,                  // stride
+        //    (void*)0            // array buffer offset
+        // );
+        // // Draw the triangle !
+        // glDrawArrays(GL_TRIANGLES, 0, 3); // Starting from vertex 0; 3 vertices total -> 1 triangle
+        // glDisableVertexAttribArray(0);
+
+        // Enable attributes
         glEnableVertexAttribArray(0);
+        glEnableVertexAttribArray(1);
         glBindBuffer(GL_ARRAY_BUFFER, vertexbuffer);
-        glVertexAttribPointer(
-           0,                  // attribute 0. No particular reason for 0, but must match the layout in the shader.
-           3,                  // size
-           GL_FLOAT,           // type
-           GL_FALSE,           // normalized?
-           0,                  // stride
-           (void*)0            // array buffer offset
-        );
-        // Draw the triangle !
-        glDrawArrays(GL_TRIANGLES, 0, 3); // Starting from vertex 0; 3 vertices total -> 1 triangle
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)0);
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3*sizeof(float)));
+
+        // Draw
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+
         glDisableVertexAttribArray(0);
+        glDisableVertexAttribArray(1);
 
         glUseProgram(axisProgramID);
         glUniformMatrix4fv(axisMatrixID, 1, GL_FALSE, &mvp[0][0]);
