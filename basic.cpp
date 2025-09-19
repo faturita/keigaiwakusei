@@ -204,8 +204,6 @@ int main()
 
 
     GLuint floorTexture = loadBMP_custom("sea.bmp");
-    // Get a handle for our "MVP" uniform
-    // Only during the initialisation
     GLuint MatrixID = glGetUniformLocation(programID, "MVP");
 
 
@@ -253,16 +251,19 @@ int main()
     glBindBuffer(GL_ARRAY_BUFFER, axisVBO);
     glBufferData(GL_ARRAY_BUFFER, sizeof(axisVertices), axisVertices, GL_STATIC_DRAW);
 
+    static const int horizon = 450;
+
     static const GLfloat floorVertices[] = {
         // positions           // texture coords
-        -10.0f, -1.0f, -10.0f,   0.0f, 0.0f,
-        10.0f, -1.0f, -10.0f,   10.0f, 0.0f,
-        10.0f, -1.0f,  10.0f,   10.0f, 10.0f,
+        -horizon, -1.0f, -horizon,   0.0f, 0.0f,
+        horizon, -1.0f, -horizon,   horizon, 0.0f,
+        horizon, -1.0f,  horizon,   horizon, horizon,
 
-        -10.0f, -1.0f, -10.0f,   0.0f, 0.0f,
-        10.0f, -1.0f,  10.0f,   10.0f, 10.0f,
-        -10.0f, -1.0f,  10.0f,   0.0f, 10.0f
+        -horizon, -1.0f, -horizon,   0.0f, 0.0f,
+        horizon, -1.0f,  horizon,   horizon, horizon,
+        -horizon, -1.0f,  horizon,   0.0f, horizon
     };
+
 
 
     GLuint vertexbuffer;
@@ -283,17 +284,19 @@ int main()
         // Clear the screen. It's not mentioned before Tutorial 02, but it can cause flickering, so it's there nonetheless.
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        glUseProgram(programID);
-
         float cameraSpeed = 0.05f; // adjust as needed
-        if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
-            cameraPos += glm::vec3(cameraSpeed, 0.0f, 0.0f);
-        if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
-            cameraPos -= glm::vec3(cameraSpeed, 0.0f, 0.0f);
         if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
-            cameraPos -= glm::vec3(0.0f, 0.0f, cameraSpeed);
+            cameraPos += glm::vec3(cameraSpeed, 0.0f, 0.0f);
         if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
+            cameraPos -= glm::vec3(cameraSpeed, 0.0f, 0.0f);
+        if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
+            cameraPos -= glm::vec3(0.0f, 0.0f, cameraSpeed);
+        if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
             cameraPos += glm::vec3(0.0f, 0.0f, cameraSpeed);
+        if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS)
+            cameraPos += glm::vec3(0.0f, cameraSpeed, 0.0f);
+        if (glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS)
+            cameraPos -= glm::vec3(0.0f, cameraSpeed, 0.0f);
 
 
         if (glfwGetKey(window, GLFW_KEY_V) == GLFW_PRESS)
@@ -310,15 +313,11 @@ int main()
             cameraUp      // Up vector
         );
 
+        // -------------------------------------- Draw floor --------------------------------------
+        glUseProgram(programID);
         // Model matrix : an identity matrix (model will be at the origin)
         glm::mat4 Model = glm::mat4(1.0f);
-        // Our ModelViewProjection : multiplication of our 3 matrices
         glm::mat4 mvp = Projection * View * Model; // Remember, matrix multiplication is the other way around
-
-
-
-        // Send our transformation to the currently bound shader, in the "MVP" uniform
-        // This is done in the main loop since each model will have a different MVP matrix (At least for the M part)
         glUniformMatrix4fv(MatrixID, 1, GL_FALSE, &mvp[0][0]);
 
         // Bind texture
@@ -327,21 +326,6 @@ int main()
         GLuint texID = glGetUniformLocation(programID, "myTextureSampler");
         glUniform1i(texID, 0);
 
-        // Draw nothing, see you in tutorial 2 !
-        // 1st attribute buffer : vertices
-        // glEnableVertexAttribArray(0);
-        // glBindBuffer(GL_ARRAY_BUFFER, vertexbuffer);
-        // glVertexAttribPointer(
-        //    0,                  // attribute 0. No particular reason for 0, but must match the layout in the shader.
-        //    3,                  // size
-        //    GL_FLOAT,           // type
-        //    GL_FALSE,           // normalized?
-        //    0,                  // stride
-        //    (void*)0            // array buffer offset
-        // );
-        // // Draw the triangle !
-        // glDrawArrays(GL_TRIANGLES, 0, 3); // Starting from vertex 0; 3 vertices total -> 1 triangle
-        // glDisableVertexAttribArray(0);
 
         // Enable attributes
         glEnableVertexAttribArray(0);
@@ -352,11 +336,17 @@ int main()
 
         // Draw
         glDrawArrays(GL_TRIANGLES, 0, 6);
+        
 
         glDisableVertexAttribArray(0);
         glDisableVertexAttribArray(1);
 
+
+        // -------------------------------------- Draw axis --------------------------------------
         glUseProgram(axisProgramID);
+        Model = glm::translate(glm::mat4(1.0f), glm::vec3(2.0f, 0.0f, 0.0f));
+        mvp = Projection * View * Model; // Remember, matrix multiplication is the other way around
+        glUniformMatrix4fv(MatrixID, 1, GL_FALSE, &mvp[0][0]);
         glUniformMatrix4fv(axisMatrixID, 1, GL_FALSE, &mvp[0][0]);
         glBindBuffer(GL_ARRAY_BUFFER, axisVBO);
         glEnableVertexAttribArray(0);
@@ -395,3 +385,20 @@ int main()
 
     return 0;
 }
+
+
+        // Draw nothing, see you in tutorial 2 !
+        // 1st attribute buffer : vertices
+        // glEnableVertexAttribArray(0);
+        // glBindBuffer(GL_ARRAY_BUFFER, vertexbuffer);
+        // glVertexAttribPointer(
+        //    0,                  // attribute 0. No particular reason for 0, but must match the layout in the shader.
+        //    3,                  // size
+        //    GL_FLOAT,           // type
+        //    GL_FALSE,           // normalized?
+        //    0,                  // stride
+        //    (void*)0            // array buffer offset
+        // );
+        // // Draw the triangle !
+        // glDrawArrays(GL_TRIANGLES, 0, 3); // Starting from vertex 0; 3 vertices total -> 1 triangle
+        // glDisableVertexAttribArray(0);
