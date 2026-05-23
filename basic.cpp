@@ -17,6 +17,7 @@ using namespace std;
 
 #include <stdlib.h>
 #include <string.h>
+#include <cmath>
 
 // Include GLM
 #include <glm/glm.hpp>
@@ -212,6 +213,25 @@ int main()
     GLuint axisColorID = glGetUniformLocation(axisProgramID, "axisColor");
     GLuint axisMatrixID = glGetUniformLocation(axisProgramID, "MVP");
 
+    GLuint skyProgramID = LoadShaders( "sky_vertex.glsl", "sky_fragment.glsl" );
+    GLuint skyTexture = loadBMP_custom("saturn.bmp");
+    GLuint skyUVOffsetID = glGetUniformLocation(skyProgramID, "uvOffset");
+    GLuint skyTexID = glGetUniformLocation(skyProgramID, "skyTexture");
+
+    // Full-screen quad in clip space [-1,1]
+    static const GLfloat skyQuad[] = {
+        -1.0f, -1.0f,
+         1.0f, -1.0f,
+         1.0f,  1.0f,
+        -1.0f, -1.0f,
+         1.0f,  1.0f,
+        -1.0f,  1.0f,
+    };
+    GLuint skyVBO;
+    glGenBuffers(1, &skyVBO);
+    glBindBuffer(GL_ARRAY_BUFFER, skyVBO);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(skyQuad), skyQuad, GL_STATIC_DRAW);
+
 
 
     // Projection matrix : 45° Field of View, 4:3 ratio, display range : 0.1 unit <-> 100 units
@@ -312,6 +332,27 @@ int main()
             cameraPos + rotated, // Look at this point (look from where you are towards that direction, which is similar)
             cameraUp      // Up vector
         );
+
+        // -------------------------------------- Draw sky --------------------------------------
+        // Azimuth/declination of camera forward → UV scroll offset (matches original drawSky trick)
+        float azimuth = atan2f(rotated.x, rotated.z);
+        float declination = asinf(glm::clamp(rotated.y, -1.0f, 1.0f));
+        float offset_h = -azimuth / (2.0f * 3.14159265f);
+        float offset_v = -declination / (2.0f * 3.14159265f);
+
+        glUseProgram(skyProgramID);
+        glUniform2f(skyUVOffsetID, offset_h, offset_v);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, skyTexture);
+        glUniform1i(skyTexID, 0);
+
+        glDepthFunc(GL_LEQUAL);
+        glEnableVertexAttribArray(0);
+        glBindBuffer(GL_ARRAY_BUFFER, skyVBO);
+        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, (void*)0);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        glDisableVertexAttribArray(0);
+        glDepthFunc(GL_LESS);
 
         // -------------------------------------- Draw floor --------------------------------------
         glUseProgram(programID);
