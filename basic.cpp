@@ -201,17 +201,20 @@ Mesh3DS load3DS(const char* filename) {
     }
     fclose(f);
 
-    // Assign fixed UVs per vertex slot within each triangle, same as the cube faces
+    // Fixed UVs per vertex slot within each triangle; brightness cycles per triangle (matches wakuseibokan pattern)
     static const float triUVs[3][2] = { {0.0f,0.0f}, {1.0f,0.0f}, {0.0f,1.0f} };
+    static const float triBrightness[3] = { 0.3f, 0.5f, 0.2f };
     for (int i = 0; i < (int)raw_indices.size(); i++) {
         unsigned short idx = raw_indices[i];
+        int tri = i / 3;
         mesh.vertices.push_back(raw_verts[idx*3]);
         mesh.vertices.push_back(raw_verts[idx*3+1]);
         mesh.vertices.push_back(raw_verts[idx*3+2]);
         mesh.vertices.push_back(triUVs[i % 3][0]);
         mesh.vertices.push_back(triUVs[i % 3][1]);
+        mesh.vertices.push_back(triBrightness[tri % 3]);
     }
-    mesh.vertex_count = (int)mesh.vertices.size() / 5;
+    mesh.vertex_count = (int)mesh.vertices.size() / 6;
     printf("Loaded %s: %d triangles\n", filename, mesh.vertex_count / 3);
     return mesh;
 }
@@ -465,6 +468,7 @@ int main()
 
 
         // Enable attributes
+        glVertexAttrib1f(2, 1.0f);
         glEnableVertexAttribArray(0);
         glEnableVertexAttribArray(1);
         glBindBuffer(GL_ARRAY_BUFFER, vertexbuffer);
@@ -473,7 +477,6 @@ int main()
 
         // Draw
         glDrawArrays(GL_TRIANGLES, 0, 6);
-        
 
         glDisableVertexAttribArray(0);
         glDisableVertexAttribArray(1);
@@ -513,12 +516,15 @@ int main()
         glUniform1i(glGetUniformLocation(programID, "myTextureSampler"), 0);
         glEnableVertexAttribArray(0);
         glEnableVertexAttribArray(1);
+        glEnableVertexAttribArray(2);
         glBindBuffer(GL_ARRAY_BUFFER, carrierVBO);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)0);
-        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3*sizeof(float)));
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)(3*sizeof(float)));
+        glVertexAttribPointer(2, 1, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)(5*sizeof(float)));
         glDrawArrays(GL_TRIANGLES, 0, carrierMesh.vertex_count);
         glDisableVertexAttribArray(0);
         glDisableVertexAttribArray(1);
+        glDisableVertexAttribArray(2);
 
         // -------------------------------------- Draw cube at (0,100,0) --------------------------------------
         glUseProgram(programID);
@@ -528,6 +534,7 @@ int main()
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, metalTexture);
         glUniform1i(glGetUniformLocation(programID, "myTextureSampler"), 0);
+        glVertexAttrib1f(2, 1.0f);
         glEnableVertexAttribArray(0);
         glEnableVertexAttribArray(1);
         glBindBuffer(GL_ARRAY_BUFFER, cubeVBO);

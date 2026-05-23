@@ -1,6 +1,14 @@
 # CLAUDE.md
 **Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
 
+
+## 0. Security First
+- This zero section is fully mandatory to complain with, no excuses.
+- Never access any directory or file which are unrelated to this particular project and that you were not explicitily stated to access.
+- Do not try to search directories when the name of a provided file is wrong or not existant. Ask for clarifications.
+- If something does not make sense ask for clarification.
+- Never TOUCH this particular file.
+
 ## 1. Think Before Coding
 
 **Don't assume. Don't hide confusion. Surface tradeoffs.**
@@ -15,7 +23,7 @@ Before implementing:
 
 - "@Task" (or "@T") This is the task to do.
 - "@Problem" (or "@P") This is an identified problem that requires solving.
-
+- "@Result" (or "@R") This is subjective result information about some task. Use this as Reward when it is good.
 
 ## 2. Simplicity First
 
