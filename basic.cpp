@@ -157,6 +157,59 @@ GLuint loadBMP_custom(const char * imagepath){
     return textureID;
 }
 
+struct Mesh3DS { std::vector<float> vertices; int vertex_count; };
+
+Mesh3DS load3DS(const char* filename) {
+    Mesh3DS mesh = {{}, 0};
+    FILE* f = fopen(filename, "rb");
+    if (!f) { printf("Cannot open %s\n", filename); return mesh; }
+    fseek(f, 0, SEEK_END);
+    long file_size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+
+    std::vector<float> raw_verts;
+    std::vector<unsigned short> raw_indices;
+    unsigned short chunk_id; unsigned int chunk_len;
+
+    while (ftell(f) < file_size) {
+        fread(&chunk_id, 2, 1, f);
+        fread(&chunk_len, 4, 1, f);
+        switch (chunk_id) {
+            case 0x4d4d: case 0x3d3d: case 0x4100: break;
+            case 0x4000: { char c; do { fread(&c, 1, 1, f); } while (c != '\0'); break; }
+            case 0x4110: {
+                unsigned short qty; fread(&qty, 2, 1, f);
+                raw_verts.resize(qty * 3);
+                fread(raw_verts.data(), sizeof(float), qty * 3, f);
+                break;
+            }
+            case 0x4120: {
+                unsigned short qty; fread(&qty, 2, 1, f);
+                for (int i = 0; i < qty; i++) {
+                    unsigned short a, b, c, flags;
+                    fread(&a, 2, 1, f); fread(&b, 2, 1, f);
+                    fread(&c, 2, 1, f); fread(&flags, 2, 1, f);
+                    raw_indices.push_back(a);
+                    raw_indices.push_back(b);
+                    raw_indices.push_back(c);
+                }
+                break;
+            }
+            default: fseek(f, chunk_len - 6, SEEK_CUR); break;
+        }
+    }
+    fclose(f);
+
+    for (unsigned short idx : raw_indices) {
+        mesh.vertices.push_back(raw_verts[idx*3]);
+        mesh.vertices.push_back(raw_verts[idx*3+1]);
+        mesh.vertices.push_back(raw_verts[idx*3+2]);
+    }
+    mesh.vertex_count = (int)mesh.vertices.size() / 3;
+    printf("Loaded %s: %d triangles\n", filename, mesh.vertex_count / 3);
+    return mesh;
+}
+
 int main()
 {
     // Initialise GLFW
@@ -195,6 +248,7 @@ int main()
 
     // Ensure we can capture the escape key being pressed below
     glfwSetInputMode(window, GLFW_STICKY_KEYS, GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
 
     GLuint VertexArrayID;
     glGenVertexArrays(1, &VertexArrayID);
@@ -204,7 +258,7 @@ int main()
     GLuint programID = LoadShaders( "basic_vertex.glsl", "basic_fragment.glsl" );
 
 
-    GLuint floorTexture = loadBMP_custom("sea.bmp");
+    GLuint floorTexture = loadBMP_custom("textures/sea.bmp");
     GLuint MatrixID = glGetUniformLocation(programID, "MVP");
 
 
@@ -213,8 +267,14 @@ int main()
     GLuint axisColorID = glGetUniformLocation(axisProgramID, "axisColor");
     GLuint axisMatrixID = glGetUniformLocation(axisProgramID, "MVP");
 
+    Mesh3DS carrierMesh = load3DS("units/carrier.3ds");
+    GLuint carrierVBO;
+    glGenBuffers(1, &carrierVBO);
+    glBindBuffer(GL_ARRAY_BUFFER, carrierVBO);
+    glBufferData(GL_ARRAY_BUFFER, carrierMesh.vertices.size() * sizeof(float), carrierMesh.vertices.data(), GL_STATIC_DRAW);
+
     GLuint skyProgramID = LoadShaders( "sky_vertex.glsl", "sky_fragment.glsl" );
-    GLuint skyTexture = loadBMP_custom("saturn.bmp");
+    GLuint skyTexture = loadBMP_custom("textures/saturn.bmp");
     GLuint skyUVOffsetID = glGetUniformLocation(skyProgramID, "uvOffset");
     GLuint skyTexID = glGetUniformLocation(skyProgramID, "skyTexture");
 
@@ -407,6 +467,16 @@ int main()
 
         glDisableVertexAttribArray(0);
 
+        // -------------------------------------- Draw carrier.3ds --------------------------------------
+        glm::mat4 carrierModel = glm::rotate(glm::mat4(1.0f), glm::radians(-90.0f), glm::vec3(1,0,0));
+        mvp = Projection * View * carrierModel;
+        glUniformMatrix4fv(axisMatrixID, 1, GL_FALSE, &mvp[0][0]);
+        glUniform3f(axisColorID, 0.6f, 0.6f, 0.6f);
+        glEnableVertexAttribArray(0);
+        glBindBuffer(GL_ARRAY_BUFFER, carrierVBO);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, (void*)0);
+        glDrawArrays(GL_TRIANGLES, 0, carrierMesh.vertex_count);
+        glDisableVertexAttribArray(0);
 
         // Swap buffers
         glfwSwapBuffers(window);
