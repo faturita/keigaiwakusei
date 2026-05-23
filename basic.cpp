@@ -259,6 +259,7 @@ int main()
 
 
     GLuint floorTexture = loadBMP_custom("textures/sea.bmp");
+    GLuint metalTexture = loadBMP_custom("textures/metal.bmp");
     GLuint MatrixID = glGetUniformLocation(programID, "MVP");
 
 
@@ -350,6 +351,35 @@ int main()
     glGenBuffers(1, &vertexbuffer);
     glBindBuffer(GL_ARRAY_BUFFER, vertexbuffer);
     glBufferData(GL_ARRAY_BUFFER, sizeof(floorVertices), floorVertices, GL_STATIC_DRAW);
+
+    static const GLfloat cubeVertices[] = {
+        // Front (z=+5)
+        -5.0f,-5.0f, 5.0f, 0.0f,0.0f,  5.0f,-5.0f, 5.0f, 1.0f,0.0f,  5.0f, 5.0f, 5.0f, 1.0f,1.0f,
+        -5.0f,-5.0f, 5.0f, 0.0f,0.0f,  5.0f, 5.0f, 5.0f, 1.0f,1.0f, -5.0f, 5.0f, 5.0f, 0.0f,1.0f,
+        // Back (z=-5)
+        -5.0f,-5.0f,-5.0f, 1.0f,0.0f,  5.0f, 5.0f,-5.0f, 0.0f,1.0f,  5.0f,-5.0f,-5.0f, 0.0f,0.0f,
+        -5.0f,-5.0f,-5.0f, 1.0f,0.0f, -5.0f, 5.0f,-5.0f, 1.0f,1.0f,  5.0f, 5.0f,-5.0f, 0.0f,1.0f,
+        // Left (x=-5)
+        -5.0f,-5.0f,-5.0f, 0.0f,0.0f, -5.0f,-5.0f, 5.0f, 1.0f,0.0f, -5.0f, 5.0f, 5.0f, 1.0f,1.0f,
+        -5.0f,-5.0f,-5.0f, 0.0f,0.0f, -5.0f, 5.0f, 5.0f, 1.0f,1.0f, -5.0f, 5.0f,-5.0f, 0.0f,1.0f,
+        // Right (x=+5)
+         5.0f,-5.0f,-5.0f, 1.0f,0.0f,  5.0f, 5.0f, 5.0f, 0.0f,1.0f,  5.0f,-5.0f, 5.0f, 0.0f,0.0f,
+         5.0f,-5.0f,-5.0f, 1.0f,0.0f,  5.0f, 5.0f,-5.0f, 1.0f,1.0f,  5.0f, 5.0f, 5.0f, 0.0f,1.0f,
+        // Top (y=+5)
+        -5.0f, 5.0f,-5.0f, 0.0f,1.0f, -5.0f, 5.0f, 5.0f, 0.0f,0.0f,  5.0f, 5.0f, 5.0f, 1.0f,0.0f,
+        -5.0f, 5.0f,-5.0f, 0.0f,1.0f,  5.0f, 5.0f, 5.0f, 1.0f,0.0f,  5.0f, 5.0f,-5.0f, 1.0f,1.0f,
+        // Bottom (y=-5)
+        -5.0f,-5.0f,-5.0f, 0.0f,0.0f,  5.0f,-5.0f, 5.0f, 1.0f,1.0f, -5.0f,-5.0f, 5.0f, 0.0f,1.0f,
+        -5.0f,-5.0f,-5.0f, 0.0f,0.0f,  5.0f,-5.0f,-5.0f, 1.0f,0.0f,  5.0f,-5.0f, 5.0f, 1.0f,1.0f,
+    };
+
+    GLuint cubeVBO;
+    glGenBuffers(1, &cubeVBO);
+    glBindBuffer(GL_ARRAY_BUFFER, cubeVBO);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(cubeVertices), cubeVertices, GL_STATIC_DRAW);
+
+    // Wireframe mode — uncomment to see triangle topology of all geometry
+    //glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
 
     // Or, for an ortho camera :
     //glm::mat4 Projection = glm::ortho(-10.0f,10.0f,-10.0f,10.0f,0.0f,100.0f); // In world coordinates
@@ -477,6 +507,23 @@ int main()
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, (void*)0);
         glDrawArrays(GL_TRIANGLES, 0, carrierMesh.vertex_count);
         glDisableVertexAttribArray(0);
+
+        // -------------------------------------- Draw cube at (0,100,0) --------------------------------------
+        glUseProgram(programID);
+        glm::mat4 cubeModel = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 10.0f, 0.0f));
+        mvp = Projection * View * cubeModel;
+        glUniformMatrix4fv(MatrixID, 1, GL_FALSE, &mvp[0][0]);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, metalTexture);
+        glUniform1i(glGetUniformLocation(programID, "myTextureSampler"), 0);
+        glEnableVertexAttribArray(0);
+        glEnableVertexAttribArray(1);
+        glBindBuffer(GL_ARRAY_BUFFER, cubeVBO);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)0);
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3*sizeof(float)));
+        glDrawArrays(GL_TRIANGLES, 0, 36);
+        glDisableVertexAttribArray(0);
+        glDisableVertexAttribArray(1);
 
         // Swap buffers
         glfwSwapBuffers(window);
