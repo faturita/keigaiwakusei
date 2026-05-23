@@ -1,13 +1,13 @@
 # CLAUDE.md
 **Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
 
-
 ## 0. Security First
 - This zero section is fully mandatory to complain with, no excuses.
 - Never access any directory or file which are unrelated to this particular project and that you were not explicitily stated to access.
 - Do not try to search directories when the name of a provided file is wrong or not existant. Ask for clarifications.
 - If something does not make sense ask for clarification.
 - Never TOUCH this particular file.
+- Never execute "chmod"
 
 ## 1. Think Before Coding
 
@@ -25,7 +25,12 @@ Before implementing:
 - "@Problem" (or "@P") This is an identified problem that requires solving.
 - "@Result" (or "@R") This is subjective result information about some task. Use this as Reward when it is good.
 
-## 2. Simplicity First
+## 3. Conventions
+
+- Add for all the project a PROJECT.md file on each project main directory.  Add all the necesary information that Claude itself needs to update for all the projects there.  All your "memories" regarding the project should go there.
+
+
+## 4. Simplicity First
 
 **Minimum code that solves the problem. Nothing speculative.**
 
@@ -40,7 +45,7 @@ Before implementing:
 
 Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
 
-## 3. Surgical Changes
+## 5. Surgical Changes
 
 **Touch only what you must. Clean up only your own mess.**
 
@@ -56,7 +61,7 @@ When your changes create orphans:
 
 The test: Every changed line should trace directly to the user's request.
 
-## 4. Goal-Driven Execution
+## 6. Goal-Driven Execution
 
 **Define success criteria. Loop until verified.**
 
