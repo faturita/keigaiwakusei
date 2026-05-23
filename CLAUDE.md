@@ -11,11 +11,19 @@ Before implementing:
 - If a simpler approach exists, say so. Push back when warranted.
 - If something is unclear, stop. Name what's confusing. Ask.
 
+## 2. Communication
+
+- "@Task" (or "@T") This is the task to do.
+- "@Problem" (or "@P") This is an identified problem that requires solving.
+
+
 ## 2. Simplicity First
 
 **Minimum code that solves the problem. Nothing speculative.**
 
 - Apply the changes step by step.  Do not fix unrelated stuff unless specifically commanded to.
+- Use code templates, first from the same project itself.
+- Copy what is working to create new instances that have the required modifications.
 - No features beyond what was asked.
 - No abstractions for single-use code.
 - No "flexibility" or "configurability" that wasn't requested.

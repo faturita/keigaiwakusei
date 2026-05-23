@@ -157,6 +157,7 @@ GLuint loadBMP_custom(const char * imagepath){
     return textureID;
 }
 
+// vertices: interleaved pos(3)+uv(2) per vertex, 5 floats each; UVs generated from xz position
 struct Mesh3DS { std::vector<float> vertices; int vertex_count; };
 
 Mesh3DS load3DS(const char* filename) {
@@ -200,12 +201,17 @@ Mesh3DS load3DS(const char* filename) {
     }
     fclose(f);
 
-    for (unsigned short idx : raw_indices) {
+    // Assign fixed UVs per vertex slot within each triangle, same as the cube faces
+    static const float triUVs[3][2] = { {0.0f,0.0f}, {1.0f,0.0f}, {0.0f,1.0f} };
+    for (int i = 0; i < (int)raw_indices.size(); i++) {
+        unsigned short idx = raw_indices[i];
         mesh.vertices.push_back(raw_verts[idx*3]);
         mesh.vertices.push_back(raw_verts[idx*3+1]);
         mesh.vertices.push_back(raw_verts[idx*3+2]);
+        mesh.vertices.push_back(triUVs[i % 3][0]);
+        mesh.vertices.push_back(triUVs[i % 3][1]);
     }
-    mesh.vertex_count = (int)mesh.vertices.size() / 3;
+    mesh.vertex_count = (int)mesh.vertices.size() / 5;
     printf("Loaded %s: %d triangles\n", filename, mesh.vertex_count / 3);
     return mesh;
 }
@@ -498,15 +504,21 @@ int main()
         glDisableVertexAttribArray(0);
 
         // -------------------------------------- Draw carrier.3ds --------------------------------------
+        glUseProgram(programID);
         glm::mat4 carrierModel = glm::rotate(glm::mat4(1.0f), glm::radians(-90.0f), glm::vec3(1,0,0));
         mvp = Projection * View * carrierModel;
-        glUniformMatrix4fv(axisMatrixID, 1, GL_FALSE, &mvp[0][0]);
-        glUniform3f(axisColorID, 0.6f, 0.6f, 0.6f);
+        glUniformMatrix4fv(MatrixID, 1, GL_FALSE, &mvp[0][0]);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, metalTexture);
+        glUniform1i(glGetUniformLocation(programID, "myTextureSampler"), 0);
         glEnableVertexAttribArray(0);
+        glEnableVertexAttribArray(1);
         glBindBuffer(GL_ARRAY_BUFFER, carrierVBO);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, (void*)0);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)0);
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3*sizeof(float)));
         glDrawArrays(GL_TRIANGLES, 0, carrierMesh.vertex_count);
         glDisableVertexAttribArray(0);
+        glDisableVertexAttribArray(1);
 
         // -------------------------------------- Draw cube at (0,100,0) --------------------------------------
         glUseProgram(programID);
