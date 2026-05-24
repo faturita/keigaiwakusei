@@ -24,138 +24,9 @@ using namespace std;
 #include <glm/gtc/matrix_transform.hpp>
 using namespace glm;
 
-GLuint LoadShaders(const char * vertex_file_path,const char * fragment_file_path){
+#include "shaderutils.h"
+#include "openglutils.h"
 
-    // Create the shaders
-    GLuint VertexShaderID = glCreateShader(GL_VERTEX_SHADER);
-    GLuint FragmentShaderID = glCreateShader(GL_FRAGMENT_SHADER);
-
-    // Read the Vertex Shader code from the file
-    std::string VertexShaderCode;
-    std::ifstream VertexShaderStream(vertex_file_path, std::ios::in);
-    if(VertexShaderStream.is_open()){
-        std::stringstream sstr;
-        sstr << VertexShaderStream.rdbuf();
-        VertexShaderCode = sstr.str();
-        VertexShaderStream.close();
-    }else{
-        printf("Impossible to open %s. Are you in the right directory ? Don't forget to read the FAQ !\n", vertex_file_path);
-        getchar();
-        return 0;
-    }
-
-    // Read the Fragment Shader code from the file
-    std::string FragmentShaderCode;
-    std::ifstream FragmentShaderStream(fragment_file_path, std::ios::in);
-    if(FragmentShaderStream.is_open()){
-        std::stringstream sstr;
-        sstr << FragmentShaderStream.rdbuf();
-        FragmentShaderCode = sstr.str();
-        FragmentShaderStream.close();
-    }
-
-    GLint Result = GL_FALSE;
-    int InfoLogLength;
-
-    // Compile Vertex Shader
-    printf("Compiling shader : %s\n", vertex_file_path);
-    char const * VertexSourcePointer = VertexShaderCode.c_str();
-    glShaderSource(VertexShaderID, 1, &VertexSourcePointer , NULL);
-    glCompileShader(VertexShaderID);
-
-    // Check Vertex Shader
-    glGetShaderiv(VertexShaderID, GL_COMPILE_STATUS, &Result);
-    glGetShaderiv(VertexShaderID, GL_INFO_LOG_LENGTH, &InfoLogLength);
-    if ( InfoLogLength > 0 ){
-        std::vector<char> VertexShaderErrorMessage(InfoLogLength+1);
-        glGetShaderInfoLog(VertexShaderID, InfoLogLength, NULL, &VertexShaderErrorMessage[0]);
-        printf("%s\n", &VertexShaderErrorMessage[0]);
-    }
-
-    // Compile Fragment Shader
-    printf("Compiling shader : %s\n", fragment_file_path);
-    char const * FragmentSourcePointer = FragmentShaderCode.c_str();
-    glShaderSource(FragmentShaderID, 1, &FragmentSourcePointer , NULL);
-    glCompileShader(FragmentShaderID);
-
-    // Check Fragment Shader
-    glGetShaderiv(FragmentShaderID, GL_COMPILE_STATUS, &Result);
-    glGetShaderiv(FragmentShaderID, GL_INFO_LOG_LENGTH, &InfoLogLength);
-    if ( InfoLogLength > 0 ){
-        std::vector<char> FragmentShaderErrorMessage(InfoLogLength+1);
-        glGetShaderInfoLog(FragmentShaderID, InfoLogLength, NULL, &FragmentShaderErrorMessage[0]);
-        printf("%s\n", &FragmentShaderErrorMessage[0]);
-    }
-
-    // Link the program
-    printf("Linking program\n");
-    GLuint ProgramID = glCreateProgram();
-    glAttachShader(ProgramID, VertexShaderID);
-    glAttachShader(ProgramID, FragmentShaderID);
-    glLinkProgram(ProgramID);
-
-    // Check the program
-    glGetProgramiv(ProgramID, GL_LINK_STATUS, &Result);
-    glGetProgramiv(ProgramID, GL_INFO_LOG_LENGTH, &InfoLogLength);
-    if ( InfoLogLength > 0 ){
-        std::vector<char> ProgramErrorMessage(InfoLogLength+1);
-        glGetProgramInfoLog(ProgramID, InfoLogLength, NULL, &ProgramErrorMessage[0]);
-        printf("%s\n", &ProgramErrorMessage[0]);
-    }
-
-    glDetachShader(ProgramID, VertexShaderID);
-    glDetachShader(ProgramID, FragmentShaderID);
-
-    glDeleteShader(VertexShaderID);
-    glDeleteShader(FragmentShaderID);
-
-    return ProgramID;
-}
-
-GLuint loadBMP_custom(const char * imagepath){
-    printf("Reading image %s\n", imagepath);
-
-    unsigned char header[54]; // BMP header is 54 bytes
-    unsigned int dataPos;
-    unsigned int width, height;
-    unsigned int imageSize;
-    unsigned char * data;
-
-    FILE * file = fopen(imagepath,"rb");
-    if (!file){printf("%s could not be opened.\n", imagepath); return 0;}
-
-    if ( fread(header, 1, 54, file)!=54 ){
-        printf("Not a correct BMP file\n");
-        return 0;
-    }
-    if ( header[0]!='B' || header[1]!='M' ){
-        printf("Not a correct BMP file\n");
-        return 0;
-    }
-    dataPos    = *(int*)&(header[0x0A]);
-    imageSize  = *(int*)&(header[0x22]);
-    width      = *(int*)&(header[0x12]);
-    height     = *(int*)&(header[0x16]);
-    if (imageSize==0) imageSize=width*height*3;
-    if (dataPos==0) dataPos=54;
-    data = new unsigned char [imageSize];
-    fread(data,1,imageSize,file);
-    fclose(file);
-
-    GLuint textureID;
-    glGenTextures(1, &textureID);
-    glBindTexture(GL_TEXTURE_2D, textureID);
-    glTexImage2D(GL_TEXTURE_2D, 0,GL_RGB, width, height, 0, GL_BGR, GL_UNSIGNED_BYTE, data);
-
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);  
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);  
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-
-    delete [] data;
-
-    return textureID;
-}
 
 // vertices: interleaved pos(3)+uv(2) per vertex, 5 floats each; UVs generated from xz position
 struct Mesh3DS { std::vector<float> vertices; int vertex_count; };
@@ -201,25 +72,35 @@ Mesh3DS load3DS(const char* filename) {
     }
     fclose(f);
 
-    // Fixed UVs per vertex slot within each triangle; brightness cycles per triangle (matches wakuseibokan pattern)
+    // Fixed UVs per vertex slot; brightness and normal computed per triangle
     static const float triUVs[3][2] = { {0.0f,0.0f}, {1.0f,0.0f}, {0.0f,1.0f} };
     static const float triBrightness[3] = { 0.3f, 0.5f, 0.2f };
-    for (int i = 0; i < (int)raw_indices.size(); i++) {
-        unsigned short idx = raw_indices[i];
+    for (int i = 0; i < (int)raw_indices.size(); i += 3) {
+        int ia = raw_indices[i], ib = raw_indices[i+1], ic = raw_indices[i+2];
+        glm::vec3 va(raw_verts[ia*3], raw_verts[ia*3+1], raw_verts[ia*3+2]);
+        glm::vec3 vb(raw_verts[ib*3], raw_verts[ib*3+1], raw_verts[ib*3+2]);
+        glm::vec3 vc(raw_verts[ic*3], raw_verts[ic*3+1], raw_verts[ic*3+2]);
+        glm::vec3 n = glm::normalize(glm::cross(vb - va, vc - va));
         int tri = i / 3;
-        mesh.vertices.push_back(raw_verts[idx*3]);
-        mesh.vertices.push_back(raw_verts[idx*3+1]);
-        mesh.vertices.push_back(raw_verts[idx*3+2]);
-        mesh.vertices.push_back(triUVs[i % 3][0]);
-        mesh.vertices.push_back(triUVs[i % 3][1]);
-        mesh.vertices.push_back(triBrightness[tri % 3]);
+        for (int j = 0; j < 3; j++) {
+            unsigned short idx = raw_indices[i + j];
+            mesh.vertices.push_back(raw_verts[idx*3]);
+            mesh.vertices.push_back(raw_verts[idx*3+1]);
+            mesh.vertices.push_back(raw_verts[idx*3+2]);
+            mesh.vertices.push_back(triUVs[j][0]);
+            mesh.vertices.push_back(triUVs[j][1]);
+            mesh.vertices.push_back(triBrightness[tri % 3]);
+            mesh.vertices.push_back(n.x);
+            mesh.vertices.push_back(n.y);
+            mesh.vertices.push_back(n.z);
+        }
     }
-    mesh.vertex_count = (int)mesh.vertices.size() / 6;
+    mesh.vertex_count = (int)mesh.vertices.size() / 9;
     printf("Loaded %s: %d triangles\n", filename, mesh.vertex_count / 3);
     return mesh;
 }
 
-int main()
+int main(int argc, char* argv[])
 {
     // Initialise GLFW
     glewExperimental = true; // Needed for core profile
@@ -264,16 +145,23 @@ int main()
     glBindVertexArray(VertexArrayID);
 
     // Create and compile our GLSL program from the shaders
-    GLuint programID = LoadShaders( "basic_vertex.glsl", "basic_fragment.glsl" );
+    GLuint programID = LoadShaders( "shaders/basic_vertex.glsl", "shaders/basic_fragment.glsl" );
 
 
     GLuint floorTexture = loadBMP_custom("textures/sea.bmp");
     GLuint metalTexture = loadBMP_custom("textures/metal.bmp");
+    GLuint venusTexture = loadBMP_custom("textures/venus.bmp");
     GLuint MatrixID = glGetUniformLocation(programID, "MVP");
+    GLuint normalMatrixID  = glGetUniformLocation(programID, "normalMatrix");
+    GLuint lightDirID      = glGetUniformLocation(programID, "lightDir");
+    GLuint lightEnabledID  = glGetUniformLocation(programID, "lightEnabled");
+
+    glm::vec3 sunDir;
+    glm::vec3 sunPos;
 
 
 
-    GLuint axisProgramID = LoadShaders( "axis_shader.glsl", "axis_fragment.glsl" );
+    GLuint axisProgramID = LoadShaders( "shaders/axis_shader.glsl", "shaders/axis_fragment.glsl" );
     GLuint axisColorID = glGetUniformLocation(axisProgramID, "axisColor");
     GLuint axisMatrixID = glGetUniformLocation(axisProgramID, "MVP");
 
@@ -283,7 +171,7 @@ int main()
     glBindBuffer(GL_ARRAY_BUFFER, carrierVBO);
     glBufferData(GL_ARRAY_BUFFER, carrierMesh.vertices.size() * sizeof(float), carrierMesh.vertices.data(), GL_STATIC_DRAW);
 
-    GLuint skyProgramID = LoadShaders( "sky_vertex.glsl", "sky_fragment.glsl" );
+    GLuint skyProgramID = LoadShaders( "shaders/sky_vertex.glsl", "shaders/sky_fragment.glsl" );
     GLuint skyTexture = loadBMP_custom("textures/saturn.bmp");
     GLuint skyUVOffsetID = glGetUniformLocation(skyProgramID, "uvOffset");
     GLuint skyTexID = glGetUniformLocation(skyProgramID, "skyTexture");
@@ -361,25 +249,50 @@ int main()
     glBindBuffer(GL_ARRAY_BUFFER, vertexbuffer);
     glBufferData(GL_ARRAY_BUFFER, sizeof(floorVertices), floorVertices, GL_STATIC_DRAW);
 
+    // pos(3) + uv(2) + normal(3) = 8 floats per vertex; brightness set constant via glVertexAttrib1f
     static const GLfloat cubeVertices[] = {
-        // Front (z=+5)
-        -5.0f,-5.0f, 5.0f, 0.0f,0.0f,  5.0f,-5.0f, 5.0f, 1.0f,0.0f,  5.0f, 5.0f, 5.0f, 1.0f,1.0f,
-        -5.0f,-5.0f, 5.0f, 0.0f,0.0f,  5.0f, 5.0f, 5.0f, 1.0f,1.0f, -5.0f, 5.0f, 5.0f, 0.0f,1.0f,
-        // Back (z=-5)
-        -5.0f,-5.0f,-5.0f, 1.0f,0.0f,  5.0f, 5.0f,-5.0f, 0.0f,1.0f,  5.0f,-5.0f,-5.0f, 0.0f,0.0f,
-        -5.0f,-5.0f,-5.0f, 1.0f,0.0f, -5.0f, 5.0f,-5.0f, 1.0f,1.0f,  5.0f, 5.0f,-5.0f, 0.0f,1.0f,
-        // Left (x=-5)
-        -5.0f,-5.0f,-5.0f, 0.0f,0.0f, -5.0f,-5.0f, 5.0f, 1.0f,0.0f, -5.0f, 5.0f, 5.0f, 1.0f,1.0f,
-        -5.0f,-5.0f,-5.0f, 0.0f,0.0f, -5.0f, 5.0f, 5.0f, 1.0f,1.0f, -5.0f, 5.0f,-5.0f, 0.0f,1.0f,
-        // Right (x=+5)
-         5.0f,-5.0f,-5.0f, 1.0f,0.0f,  5.0f, 5.0f, 5.0f, 0.0f,1.0f,  5.0f,-5.0f, 5.0f, 0.0f,0.0f,
-         5.0f,-5.0f,-5.0f, 1.0f,0.0f,  5.0f, 5.0f,-5.0f, 1.0f,1.0f,  5.0f, 5.0f, 5.0f, 0.0f,1.0f,
-        // Top (y=+5)
-        -5.0f, 5.0f,-5.0f, 0.0f,1.0f, -5.0f, 5.0f, 5.0f, 0.0f,0.0f,  5.0f, 5.0f, 5.0f, 1.0f,0.0f,
-        -5.0f, 5.0f,-5.0f, 0.0f,1.0f,  5.0f, 5.0f, 5.0f, 1.0f,0.0f,  5.0f, 5.0f,-5.0f, 1.0f,1.0f,
-        // Bottom (y=-5)
-        -5.0f,-5.0f,-5.0f, 0.0f,0.0f,  5.0f,-5.0f, 5.0f, 1.0f,1.0f, -5.0f,-5.0f, 5.0f, 0.0f,1.0f,
-        -5.0f,-5.0f,-5.0f, 0.0f,0.0f,  5.0f,-5.0f,-5.0f, 1.0f,0.0f,  5.0f,-5.0f, 5.0f, 1.0f,1.0f,
+        // Front (z=+5), normal=(0,0,1)
+        -5.0f,-5.0f, 5.0f, 0.0f,0.0f, 0.0f,0.0f,1.0f,
+         5.0f,-5.0f, 5.0f, 1.0f,0.0f, 0.0f,0.0f,1.0f,
+         5.0f, 5.0f, 5.0f, 1.0f,1.0f, 0.0f,0.0f,1.0f,
+        -5.0f,-5.0f, 5.0f, 0.0f,0.0f, 0.0f,0.0f,1.0f,
+         5.0f, 5.0f, 5.0f, 1.0f,1.0f, 0.0f,0.0f,1.0f,
+        -5.0f, 5.0f, 5.0f, 0.0f,1.0f, 0.0f,0.0f,1.0f,
+        // Back (z=-5), normal=(0,0,-1)
+        -5.0f,-5.0f,-5.0f, 1.0f,0.0f, 0.0f,0.0f,-1.0f,
+         5.0f, 5.0f,-5.0f, 0.0f,1.0f, 0.0f,0.0f,-1.0f,
+         5.0f,-5.0f,-5.0f, 0.0f,0.0f, 0.0f,0.0f,-1.0f,
+        -5.0f,-5.0f,-5.0f, 1.0f,0.0f, 0.0f,0.0f,-1.0f,
+        -5.0f, 5.0f,-5.0f, 1.0f,1.0f, 0.0f,0.0f,-1.0f,
+         5.0f, 5.0f,-5.0f, 0.0f,1.0f, 0.0f,0.0f,-1.0f,
+        // Left (x=-5), normal=(-1,0,0)
+        -5.0f,-5.0f,-5.0f, 0.0f,0.0f,-1.0f,0.0f,0.0f,
+        -5.0f,-5.0f, 5.0f, 1.0f,0.0f,-1.0f,0.0f,0.0f,
+        -5.0f, 5.0f, 5.0f, 1.0f,1.0f,-1.0f,0.0f,0.0f,
+        -5.0f,-5.0f,-5.0f, 0.0f,0.0f,-1.0f,0.0f,0.0f,
+        -5.0f, 5.0f, 5.0f, 1.0f,1.0f,-1.0f,0.0f,0.0f,
+        -5.0f, 5.0f,-5.0f, 0.0f,1.0f,-1.0f,0.0f,0.0f,
+        // Right (x=+5), normal=(1,0,0)
+         5.0f,-5.0f,-5.0f, 1.0f,0.0f, 1.0f,0.0f,0.0f,
+         5.0f, 5.0f, 5.0f, 0.0f,1.0f, 1.0f,0.0f,0.0f,
+         5.0f,-5.0f, 5.0f, 0.0f,0.0f, 1.0f,0.0f,0.0f,
+         5.0f,-5.0f,-5.0f, 1.0f,0.0f, 1.0f,0.0f,0.0f,
+         5.0f, 5.0f,-5.0f, 1.0f,1.0f, 1.0f,0.0f,0.0f,
+         5.0f, 5.0f, 5.0f, 0.0f,1.0f, 1.0f,0.0f,0.0f,
+        // Top (y=+5), normal=(0,1,0)
+        -5.0f, 5.0f,-5.0f, 0.0f,1.0f, 0.0f,1.0f,0.0f,
+        -5.0f, 5.0f, 5.0f, 0.0f,0.0f, 0.0f,1.0f,0.0f,
+         5.0f, 5.0f, 5.0f, 1.0f,0.0f, 0.0f,1.0f,0.0f,
+        -5.0f, 5.0f,-5.0f, 0.0f,1.0f, 0.0f,1.0f,0.0f,
+         5.0f, 5.0f, 5.0f, 1.0f,0.0f, 0.0f,1.0f,0.0f,
+         5.0f, 5.0f,-5.0f, 1.0f,1.0f, 0.0f,1.0f,0.0f,
+        // Bottom (y=-5), normal=(0,-1,0)
+        -5.0f,-5.0f,-5.0f, 0.0f,0.0f, 0.0f,-1.0f,0.0f,
+         5.0f,-5.0f, 5.0f, 1.0f,1.0f, 0.0f,-1.0f,0.0f,
+        -5.0f,-5.0f, 5.0f, 0.0f,1.0f, 0.0f,-1.0f,0.0f,
+        -5.0f,-5.0f,-5.0f, 0.0f,0.0f, 0.0f,-1.0f,0.0f,
+         5.0f,-5.0f,-5.0f, 1.0f,0.0f, 0.0f,-1.0f,0.0f,
+         5.0f,-5.0f, 5.0f, 1.0f,1.0f, 0.0f,-1.0f,0.0f,
     };
 
     GLuint cubeVBO;
@@ -393,15 +306,24 @@ int main()
     // Or, for an ortho camera :
     //glm::mat4 Projection = glm::ortho(-10.0f,10.0f,-10.0f,10.0f,0.0f,100.0f); // In world coordinates
 
-    glm::vec3 cameraPos   = glm::vec3(0.0f, 0.0f, -10.0f);
+    glm::vec3 cameraPos   = glm::vec3(0.0f, 15.0f, -60.0f);
     glm::vec3 cameraTarget= glm::vec3(0.0f, 0.0f, 1.0f);
     glm::vec3 cameraUp    = glm::vec3(0.0f, 1.0f, 0.0f);
 
     float angle = 0;
 
+    unsigned long timer = 0;
+
     do{
         // Clear the screen. It's not mentioned before Tutorial 02, but it can cause flickering, so it's there nonetheless.
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+        // Sun travels a full circle in 10000 ticks; above horizon (day) for first 5000
+        timer++;
+        float sunAngle = (float)(timer % 10000) / 10000.0f * 2.0f * 3.14159265f;
+        sunDir = glm::vec3(cosf(sunAngle), sinf(sunAngle), 0.0f);
+        sunPos = sunDir * 50.0f;
+        float objectLightEnabled = (sunDir.y > 0.0f) ? 1.0f : 0.0f;
 
         float cameraSpeed = 0.05f; // adjust as needed
         if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
@@ -416,6 +338,10 @@ int main()
             cameraPos += glm::vec3(0.0f, cameraSpeed, 0.0f);
         if (glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS)
             cameraPos -= glm::vec3(0.0f, cameraSpeed, 0.0f);
+        if (glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS)
+            cameraSpeed += 0.01f;
+        if (glfwGetKey(window, GLFW_KEY_F) == GLFW_PRESS)
+            cameraSpeed -= 0.01f;
 
 
         if (glfwGetKey(window, GLFW_KEY_V) == GLFW_PRESS)
@@ -455,29 +381,27 @@ int main()
 
         // -------------------------------------- Draw floor --------------------------------------
         glUseProgram(programID);
-        // Model matrix : an identity matrix (model will be at the origin)
         glm::mat4 Model = glm::mat4(1.0f);
-        glm::mat4 mvp = Projection * View * Model; // Remember, matrix multiplication is the other way around
+        glm::mat4 mvp = Projection * View * Model;
         glUniformMatrix4fv(MatrixID, 1, GL_FALSE, &mvp[0][0]);
+        glm::mat3 identityNM(1.0f);
+        glUniformMatrix3fv(normalMatrixID, 1, GL_FALSE, &identityNM[0][0]);
+        glUniform3fv(lightDirID, 1, &sunDir[0]);
+        glUniform1f(lightEnabledID, objectLightEnabled);
 
-        // Bind texture
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, floorTexture);
         GLuint texID = glGetUniformLocation(programID, "myTextureSampler");
         glUniform1i(texID, 0);
 
-
-        // Enable attributes
         glVertexAttrib1f(2, 1.0f);
+        glVertexAttrib3f(3, 0.0f, 1.0f, 0.0f);  // floor normal always up
         glEnableVertexAttribArray(0);
         glEnableVertexAttribArray(1);
         glBindBuffer(GL_ARRAY_BUFFER, vertexbuffer);
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)0);
         glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3*sizeof(float)));
-
-        // Draw
         glDrawArrays(GL_TRIANGLES, 0, 6);
-
         glDisableVertexAttribArray(0);
         glDisableVertexAttribArray(1);
 
@@ -511,35 +435,70 @@ int main()
         glm::mat4 carrierModel = glm::rotate(glm::mat4(1.0f), glm::radians(-90.0f), glm::vec3(1,0,0));
         mvp = Projection * View * carrierModel;
         glUniformMatrix4fv(MatrixID, 1, GL_FALSE, &mvp[0][0]);
+        glm::mat3 carrierNM = glm::mat3(carrierModel);
+        glUniformMatrix3fv(normalMatrixID, 1, GL_FALSE, &carrierNM[0][0]);
+        glUniform3fv(lightDirID, 1, &sunDir[0]);
+        glUniform1f(lightEnabledID, objectLightEnabled);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, metalTexture);
         glUniform1i(glGetUniformLocation(programID, "myTextureSampler"), 0);
         glEnableVertexAttribArray(0);
         glEnableVertexAttribArray(1);
         glEnableVertexAttribArray(2);
+        glEnableVertexAttribArray(3);
         glBindBuffer(GL_ARRAY_BUFFER, carrierVBO);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
-        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)(3*sizeof(float)));
-        glVertexAttribPointer(2, 1, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)(5*sizeof(float)));
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void*)0);
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void*)(3*sizeof(float)));
+        glVertexAttribPointer(2, 1, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void*)(5*sizeof(float)));
+        glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void*)(6*sizeof(float)));
         glDrawArrays(GL_TRIANGLES, 0, carrierMesh.vertex_count);
         glDisableVertexAttribArray(0);
         glDisableVertexAttribArray(1);
         glDisableVertexAttribArray(2);
+        glDisableVertexAttribArray(3);
 
-        // -------------------------------------- Draw cube at (0,100,0) --------------------------------------
+        // -------------------------------------- Draw cube at (0,10,0) — lighting enabled --------------------------------------
         glUseProgram(programID);
         glm::mat4 cubeModel = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 10.0f, 0.0f));
         mvp = Projection * View * cubeModel;
         glUniformMatrix4fv(MatrixID, 1, GL_FALSE, &mvp[0][0]);
+        glUniformMatrix3fv(normalMatrixID, 1, GL_FALSE, &identityNM[0][0]);
+        glUniform3fv(lightDirID, 1, &sunDir[0]);
+        glUniform1f(lightEnabledID, objectLightEnabled);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, metalTexture);
         glUniform1i(glGetUniformLocation(programID, "myTextureSampler"), 0);
         glVertexAttrib1f(2, 1.0f);
         glEnableVertexAttribArray(0);
         glEnableVertexAttribArray(1);
+        glEnableVertexAttribArray(3);
         glBindBuffer(GL_ARRAY_BUFFER, cubeVBO);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)0);
-        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3*sizeof(float)));
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)0);
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)(3*sizeof(float)));
+        glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)(5*sizeof(float)));
+        glDrawArrays(GL_TRIANGLES, 0, 36);
+        glDisableVertexAttribArray(0);
+        glDisableVertexAttribArray(1);
+        glDisableVertexAttribArray(3);
+
+        // -------------------------------------- Draw sun (no lighting — it is the light source) --------------------------------------
+        // Strip translation from view so the sun behaves as a sky object (always same direction, never moves with camera)
+        glUseProgram(programID);
+        glm::mat4 sunView = glm::mat4(glm::mat3(View));
+        glm::mat4 sunModel = glm::translate(glm::mat4(1.0f), sunDir * 90.0f) * glm::scale(glm::mat4(1.0f), glm::vec3(0.2f));
+        mvp = Projection * sunView * sunModel;
+        glUniformMatrix4fv(MatrixID, 1, GL_FALSE, &mvp[0][0]);
+        glUniformMatrix3fv(normalMatrixID, 1, GL_FALSE, &identityNM[0][0]);
+        glUniform1f(lightEnabledID, 0.0f);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, venusTexture);
+        glUniform1i(glGetUniformLocation(programID, "myTextureSampler"), 0);
+        glVertexAttrib1f(2, 1.0f);
+        glEnableVertexAttribArray(0);
+        glEnableVertexAttribArray(1);
+        glBindBuffer(GL_ARRAY_BUFFER, cubeVBO);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)0);
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)(3*sizeof(float)));
         glDrawArrays(GL_TRIANGLES, 0, 36);
         glDisableVertexAttribArray(0);
         glDisableVertexAttribArray(1);

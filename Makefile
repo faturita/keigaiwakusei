@@ -1,7 +1,7 @@
 CXX = g++
 CXXFLAGS = -std=c++17 -Wall -Wextra -I/System/Library/Frameworks/OpenGL.framework/Headers -I/Users/rramele/work/glm/ -framework GLUT -framework OpenGL -framework Cocoa -framework iokit -lglfw3 -lglew -I/usr/local/include/include/ -L/usr/local/lib/ -I../glew-1.13.0/include/ -I../glfw-3.3.2/include/ -L. -L../glew-1.13.0/lib 
-TARGET = basic
-SRC = basic.cpp
+TARGET = keigaiwakusei
+SRC = keigaiwakusei.cpp shaderutils.cpp openglutils.cpp
 
 all: $(TARGET)
 

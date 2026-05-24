@@ -1,0 +1,50 @@
+# PROJECT.md — galacticgun
+This file is maintained by Claude. It contains project-specific technical context.
+
+## Stack
+
+- OpenGL 3.3 core profile, GLFW, GLEW, GLM
+- Compile: `bash compile.sh`
+- Main entry point: `basic.cpp`
+
+## Reference Project
+
+- `../wakuseibokan/src/` — predecessor game, use as template source
+- When unsure how to implement a rendering feature, check there first
+- Key file: `../wakuseibokan/src/ThreeMaxLoader.cpp` — 3DS loading and drawing patterns
+
+## 3DS Model Rules
+
+- Load vertex positions and face indices only (chunks 0x4110 and 0x4120)
+- Do NOT use any other data from the .3ds file (no UVs, no normals, no materials)
+- Generate UVs programmatically: assign fixed per-slot UVs `(0,0) (1,0) (0,1)` per triangle vertex
+- Generate brightness programmatically: cycle `0.3 / 0.5 / 0.2` per triangle index
+
+## Brightness Triangle Pattern
+
+Taken from wakuseibokan. Each triangle gets a different gray shade so the triangulated
+structure of the model is visible when the brightness is multiplied against the texture.
+This is a deliberate visual feature of the game, not a bug.
+
+## Shader Vertex Attribute Layout (basic_vertex.glsl / basic_fragment.glsl)
+
+| Location | Type  | Name       | Notes                                      |
+|----------|-------|------------|--------------------------------------------|
+| 0        | vec3  | position   | model-space XYZ                            |
+| 1        | vec2  | UV         | texture coordinates                        |
+| 2        | float | brightness | 1.0 = full texture; use `glVertexAttrib1f(2, 1.0f)` for objects without per-triangle shading |
+
+Stride for floor/cube VBOs: 5 floats (no brightness in buffer).
+Stride for 3DS model VBOs: 6 floats (brightness packed after UV).
+
+## Textures
+
+- `textures/sea.bmp` — floor/ocean
+- `textures/saturn.bmp` — sky background
+- `textures/metal.bmp` — 3DS models and cube
+
+## Camera Controls
+
+- WASD — move XZ
+- Q/E — move Y
+- V/B — rotate (yaw)
