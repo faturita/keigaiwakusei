@@ -345,13 +345,13 @@ int main()
 
     static const GLfloat floorVertices[] = {
         // positions           // texture coords
-        -horizon, -1.0f, -horizon,   0.0f, 0.0f,
-        horizon, -1.0f, -horizon,   horizon, 0.0f,
-        horizon, -1.0f,  horizon,   horizon, horizon,
+        -horizon,  0.0f, -horizon,   0.0f, 0.0f,
+        horizon,  0.0f, -horizon,   horizon, 0.0f,
+        horizon,  0.0f,  horizon,   horizon, horizon,
 
-        -horizon, -1.0f, -horizon,   0.0f, 0.0f,
-        horizon, -1.0f,  horizon,   horizon, horizon,
-        -horizon, -1.0f,  horizon,   0.0f, horizon
+        -horizon,  0.0f, -horizon,   0.0f, 0.0f,
+        horizon,  0.0f,  horizon,   horizon, horizon,
+        -horizon,  0.0f,  horizon,   0.0f, horizon
     };
 
 
