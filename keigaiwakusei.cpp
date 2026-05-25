@@ -1,3 +1,24 @@
+/* ============================================================================
+**
+** Main Program - Keigawakusei - 24/05/2026
+**
+** Copyright (C) 2026  Rodrigo Ramele
+**
+** For personal, educationnal, and research purpose only, this software is
+** provided under the Gnu GPL (V.3) license. To use this software in
+** commercial application, please contact the author.
+**
+** This program is distributed in the hope that it will be useful,
+** but WITHOUT ANY WARRANTY; without even the implied warranty of
+** MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+** GNU General Public License V.3 for more details.
+**
+** You should have received a copy of the GNU General Public License
+** along with this program; if not, write to the Free Software
+** Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+**
+** ========================================================================= */
+
 // http://www.opengl-tutorial.org/intermediate-tutorials/tutorial-17-quaternions/
 
 #include <stdio.h>
@@ -100,45 +121,8 @@ Mesh3DS load3DS(const char* filename) {
     return mesh;
 }
 
-int main(int argc, char* argv[])
+int update(GLFWwindow* window)
 {
-    // Initialise GLFW
-    glewExperimental = true; // Needed for core profile
-    if( !glfwInit() )
-    {
-        fprintf( stderr, "Failed to initialize GLFW\n" );
-        return -1;
-    }
-
-    glfwWindowHint(GLFW_SAMPLES, 4); // 4x antialiasing
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3); // We want OpenGL 3.3
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE); // To make MacOS happy; should not be needed
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE); // We don't want the old OpenGL
-
-    // Open a window and create its OpenGL context
-    GLFWwindow* window; // (In the accompanying source code, this variable is global for simplicity)
-
-    GLFWmonitor * primary = glfwGetPrimaryMonitor();
-    const GLFWvidmode * mode = glfwGetVideoMode(primary);
-
-
-    window = glfwCreateWindow( 1024, 768, "Tutorial 01", primary, NULL);
-    if( window == NULL ){
-        fprintf( stderr, "Failed to open GLFW window. If you have an Intel GPU, they are not 3.3 compatible. Try the 2.1 version of the tutorials.\n" );
-        glfwTerminate();
-        return -1;
-    }
-    glfwMakeContextCurrent(window); // Initialize GLEW
-    glewExperimental=true; // Needed in core profile
-    if (glewInit() != GLEW_OK) {
-        fprintf(stderr, "Failed to initialize GLEW\n");
-        return -1;
-    }
-
-    // Ensure we can capture the escape key being pressed below
-    glfwSetInputMode(window, GLFW_STICKY_KEYS, GL_TRUE);
-    glEnable(GL_DEPTH_TEST);
 
     GLuint VertexArrayID;
     glGenVertexArrays(1, &VertexArrayID);
@@ -339,9 +323,9 @@ int main(int argc, char* argv[])
         if (glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS)
             cameraPos -= glm::vec3(0.0f, cameraSpeed, 0.0f);
         if (glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS)
-            cameraSpeed += 0.01f;
+            cameraSpeed += 1.0f;
         if (glfwGetKey(window, GLFW_KEY_F) == GLFW_PRESS)
-            cameraSpeed -= 0.01f;
+            cameraSpeed -= 1.0f;
 
 
         if (glfwGetKey(window, GLFW_KEY_V) == GLFW_PRESS)
@@ -522,6 +506,49 @@ int main(int argc, char* argv[])
     return 0;
 }
 
+int main(int argc, char* argv[])
+{
+    // Initialise GLFW
+    glewExperimental = true; // Needed for core profile
+    if( !glfwInit() )
+    {
+        fprintf( stderr, "Failed to initialize GLFW\n" );
+        return -1;
+    }
+
+    glfwWindowHint(GLFW_SAMPLES, 4); // 4x antialiasing
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3); // We want OpenGL 3.3
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE); // To make MacOS happy; should not be needed
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE); // We don't want the old OpenGL
+
+    // Open a window and create its OpenGL context
+    GLFWwindow* window; // (In the accompanying source code, this variable is global for simplicity)
+
+    GLFWmonitor * primary = glfwGetPrimaryMonitor();
+    const GLFWvidmode * mode = glfwGetVideoMode(primary);
+
+
+    window = glfwCreateWindow( 1024, 768, "Keigawakusei", primary, NULL);
+    if( window == NULL ){
+        fprintf( stderr, "Failed to open GLFW window. If you have an Intel GPU, they are not 3.3 compatible. Try the 2.1 version of the tutorials.\n" );
+        glfwTerminate();
+        return -1;
+    }
+    glfwMakeContextCurrent(window); // Initialize GLEW
+    glewExperimental=true; // Needed in core profile
+    if (glewInit() != GLEW_OK) {
+        fprintf(stderr, "Failed to initialize GLEW\n");
+        return -1;
+    }
+
+    // Ensure we can capture the escape key being pressed below
+    glfwSetInputMode(window, GLFW_STICKY_KEYS, GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
+
+
+    update(window);
+}
 
         // Draw nothing, see you in tutorial 2 !
         // 1st attribute buffer : vertices
