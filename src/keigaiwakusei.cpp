@@ -186,8 +186,7 @@ int update(GLFWwindow* window)
 
 
 
-    // Projection matrix : 45° Field of View, 4:3 ratio, display range : 0.1 unit <-> 100 units
-    glm::mat4 Projection = glm::perspective(glm::radians(45.0f), (float) 4 / (float)3, 0.1f, 100.0f);
+    // Projection is computed dynamically inside the render loop (far plane tracks camera altitude)
 
     // Position (x,y,z)
     GLfloat axisVertices[] = {
@@ -351,6 +350,11 @@ int update(GLFWwindow* window)
             cameraPos + rotated, // Look at this point (look from where you are towards that direction, which is similar)
             cameraUp      // Up vector
         );
+
+        // Far plane tracks camera altitude so the horizon always matches the floor extent.
+        // Mirrors wakuseibokan: gluPerspective(45, aspect, 3.0, camera.pos[2] + horizon)
+        float farPlane = cameraPos.y + (float)horizon * 3.0f;
+        glm::mat4 Projection = glm::perspective(glm::radians(45.0f), (float)4 / (float)3, 0.1f, farPlane);
 
         BoxVehicle::beginFrame(Projection, View, sunDir, objectLightEnabled);
 
