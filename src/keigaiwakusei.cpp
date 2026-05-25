@@ -47,6 +47,7 @@ using namespace glm;
 
 #include "shaderutils.h"
 #include "openglutils.h"
+#include "units/BoxVehicle.h"
 
 
 // vertices: interleaved pos(3)+uv(2) per vertex, 5 floats each; UVs generated from xz position
@@ -139,6 +140,15 @@ int update(GLFWwindow* window)
     GLuint normalMatrixID  = glGetUniformLocation(programID, "normalMatrix");
     GLuint lightDirID      = glGetUniformLocation(programID, "lightDir");
     GLuint lightEnabledID  = glGetUniformLocation(programID, "lightEnabled");
+
+    BoxVehicle::init(programID);
+    BoxVehicle boxVehicle;
+    boxVehicle.setPosition(glm::vec3(0.0f, 10.0f, 0.0f));
+    boxVehicle.setTexture(metalTexture);
+
+    BoxVehicle boxVehicle2;
+    boxVehicle2.setPosition(glm::vec3(20.0f, 10.0f, 0.0f));
+    boxVehicle2.setTexture(metalTexture);
 
     glm::vec3 sunDir;
     glm::vec3 sunPos;
@@ -342,6 +352,8 @@ int update(GLFWwindow* window)
             cameraUp      // Up vector
         );
 
+        BoxVehicle::beginFrame(Projection, View, sunDir, objectLightEnabled);
+
         // -------------------------------------- Draw sky --------------------------------------
         // Azimuth/declination of camera forward → UV scroll offset (matches original drawSky trick)
         float azimuth = atan2f(rotated.x, rotated.z);
@@ -442,28 +454,8 @@ int update(GLFWwindow* window)
         glDisableVertexAttribArray(3);
 
         // -------------------------------------- Draw cube at (0,10,0) — lighting enabled --------------------------------------
-        glUseProgram(programID);
-        glm::mat4 cubeModel = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 10.0f, 0.0f));
-        mvp = Projection * View * cubeModel;
-        glUniformMatrix4fv(MatrixID, 1, GL_FALSE, &mvp[0][0]);
-        glUniformMatrix3fv(normalMatrixID, 1, GL_FALSE, &identityNM[0][0]);
-        glUniform3fv(lightDirID, 1, &sunDir[0]);
-        glUniform1f(lightEnabledID, objectLightEnabled);
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, metalTexture);
-        glUniform1i(glGetUniformLocation(programID, "myTextureSampler"), 0);
-        glVertexAttrib1f(2, 1.0f);
-        glEnableVertexAttribArray(0);
-        glEnableVertexAttribArray(1);
-        glEnableVertexAttribArray(3);
-        glBindBuffer(GL_ARRAY_BUFFER, cubeVBO);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)0);
-        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)(3*sizeof(float)));
-        glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)(5*sizeof(float)));
-        glDrawArrays(GL_TRIANGLES, 0, 36);
-        glDisableVertexAttribArray(0);
-        glDisableVertexAttribArray(1);
-        glDisableVertexAttribArray(3);
+        boxVehicle.draw();
+        boxVehicle2.draw();
 
         // -------------------------------------- Draw sun (no lighting — it is the light source) --------------------------------------
         // Strip translation from view so the sun behaves as a sky object (always same direction, never moves with camera)

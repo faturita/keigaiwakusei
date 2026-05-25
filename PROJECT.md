@@ -1,11 +1,19 @@
 # PROJECT.md — galacticgun
 This file is maintained by Claude. It contains project-specific technical context.
 
+## Performance Objective
+
+**I want to have a lot of units fighting together at the same time using OpenGL shaders.**
+
+This is why the project is being ported from legacy OpenGL (glBegin/glEnd, wakuseibokan style)
+to modern OpenGL 3.3 core with VBOs and shaders — static shared VBOs allow many instances
+to draw with minimal CPU overhead.
+
 ## Stack
 
 - OpenGL 3.3 core profile, GLFW, GLEW, GLM
-- Compile: `bash compile.sh`
-- Main entry point: `basic.cpp`
+- Compile: `make` (from repo root)
+- Main entry point: `src/keigaiwakusei.cpp`
 
 ## Reference Project
 
