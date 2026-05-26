@@ -147,6 +147,9 @@ int update(GLFWwindow* window)
     GLuint lightEnabledID  = glGetUniformLocation(programID, "lightEnabled");
 
     BoxVehicle::init(programID);
+
+
+    
     BoxVehicle boxVehicle;
     boxVehicle.setPosition(glm::vec3(0.0f, 10.0f, 0.0f));
     boxVehicle.setTexture(metalTexture);
@@ -304,7 +307,7 @@ int update(GLFWwindow* window)
     // Or, for an ortho camera :
     //glm::mat4 Projection = glm::ortho(-10.0f,10.0f,-10.0f,10.0f,0.0f,100.0f); // In world coordinates
 
-    glm::vec3 cameraPos   = glm::vec3(0.0f, 15.0f, -60.0f);
+    glm::vec3 cameraPos   = glm::vec3(0.0f, 5.0f, -60.0f);
     glm::vec3 cameraTarget= glm::vec3(0.0f, 0.0f, 1.0f);
     glm::vec3 cameraUp    = glm::vec3(0.0f, 1.0f, 0.0f);
 
