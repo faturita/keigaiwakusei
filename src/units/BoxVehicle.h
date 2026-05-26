@@ -15,8 +15,6 @@ public:
     void draw();
 
     static void init(GLuint programID);
-    static void beginFrame(const glm::mat4& projection, const glm::mat4& view,
-                           const glm::vec3& lightDir, float lightEnabled);
 
 protected:
     std::string name;
@@ -35,10 +33,6 @@ private:
     static GLuint lightEnabledID;
     static GLuint texSamplerID;
 
-    static glm::mat4 sProjection;
-    static glm::mat4 sView;
-    static glm::vec3 sLightDir;
-    static float sLightEnabled;
 };
 
 #endif // BOXVEHICLE_H

@@ -8,10 +8,13 @@ GLuint BoxVehicle::normalMatrixID = 0;
 GLuint BoxVehicle::lightDirID = 0;
 GLuint BoxVehicle::lightEnabledID = 0;
 GLuint BoxVehicle::texSamplerID = 0;
-glm::mat4 BoxVehicle::sProjection;
-glm::mat4 BoxVehicle::sView;
-glm::vec3 BoxVehicle::sLightDir;
-float BoxVehicle::sLightEnabled = 0.0f;
+
+
+
+extern glm::mat4 sProjection;
+extern glm::mat4 sView;
+extern glm::vec3 sLightDir;
+extern float sLightEnabled;
 
 // pos(3) + uv(2) + normal(3) = 8 floats per vertex
 static const GLfloat cubeVerts[] = {
@@ -78,14 +81,6 @@ void BoxVehicle::init(GLuint programID) {
     glGenBuffers(1, &vbo);
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
     glBufferData(GL_ARRAY_BUFFER, sizeof(cubeVerts), cubeVerts, GL_STATIC_DRAW);
-}
-
-void BoxVehicle::beginFrame(const glm::mat4& projection, const glm::mat4& view,
-                            const glm::vec3& lightDir, float lightEnabled) {
-    sProjection   = projection;
-    sView         = view;
-    sLightDir     = lightDir;
-    sLightEnabled = lightEnabled;
 }
 
 void BoxVehicle::draw() {

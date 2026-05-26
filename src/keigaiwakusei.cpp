@@ -49,6 +49,11 @@ using namespace glm;
 #include "openglutils.h"
 #include "units/BoxVehicle.h"
 
+glm::mat4 sProjection;
+glm::mat4 sView;
+glm::vec3 sLightDir;
+float sLightEnabled;
+
 
 // vertices: interleaved pos(3)+uv(2) per vertex, 5 floats each; UVs generated from xz position
 struct Mesh3DS { std::vector<float> vertices; int vertex_count; };
@@ -356,7 +361,10 @@ int update(GLFWwindow* window)
         float farPlane = cameraPos.y + (float)horizon * 3.0f;
         glm::mat4 Projection = glm::perspective(glm::radians(45.0f), (float)4 / (float)3, 0.1f, farPlane);
 
-        BoxVehicle::beginFrame(Projection, View, sunDir, objectLightEnabled);
+        sProjection   = Projection;
+        sView         = View;
+        sLightDir     = sunDir;
+        sLightEnabled = objectLightEnabled;
 
         // -------------------------------------- Draw sky --------------------------------------
         // Azimuth/declination of camera forward → UV scroll offset (matches original drawSky trick)
