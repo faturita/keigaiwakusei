@@ -107,6 +107,8 @@ void BoxVehicle::draw() {
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)0);
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)(3 * sizeof(float)));
     glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), (void*)(5 * sizeof(float)));
+    // One draw call per instance. Next step: glDrawArraysInstanced() with per-instance MVP in a
+    // uniform array or SSBO, collapsing all N draw calls into one GPU submission for much higher N.
     glDrawArrays(GL_TRIANGLES, 0, 36);
     glDisableVertexAttribArray(0);
     glDisableVertexAttribArray(1);

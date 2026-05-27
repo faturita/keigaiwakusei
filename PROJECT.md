@@ -51,6 +51,36 @@ Stride for 3DS model VBOs: 6 floats (brightness packed after UV).
 - `textures/saturn.bmp` — sky background
 - `textures/metal.bmp` — 3DS models and cube
 
+## Future: Tessendorf Ocean Waves
+
+**Goal:** Replace the flat sea floor with a real-time Tessendorf ocean simulation.
+
+This was attempted in wakuseibokan but was impossible there — legacy OpenGL (glBegin/glEnd)
+has no path to GPU compute. Modern OpenGL 3.3 + compute shaders makes it viable.
+
+### What it is
+Tessendorf (SIGGRAPH 2001, "Simulating Ocean Water") models ocean surfaces in the frequency
+domain using the Phillips spectrum (wind speed/direction → wave energy distribution), then
+uses an Inverse FFT each frame to produce a spatial heightfield. The FFT is O(n² log n),
+fast enough for real-time.
+
+### What it produces
+- Per-vertex height displacement (swells, chop)
+- Per-vertex horizontal displacement (the characteristic choppy peaked crests)
+- Surface normals (for correct lighting on the animated surface)
+
+### Implementation path (when ready)
+1. Generate Phillips spectrum on CPU once at startup → upload as a complex texture
+2. Each frame: multiply by time-dependent phase factor in a compute shader
+3. Run 2D IFFT on GPU (compute shader) → outputs height + displacement map
+4. Bind displacement map in the floor vertex shader; displace Y and XZ per vertex
+5. Recompute normals from the displacement gradient (also in vertex or compute shader)
+
+### Dependencies needed
+- OpenGL compute shaders (requires GL 4.3) — **means bumping context from 3.3 to 4.3**
+- Or: CPU-side FFT with FFTW, upload result as texture each frame (simpler, lower perf)
+- A subdivided floor mesh (current flat quad has only 6 vertices — needs NxN grid)
+
 ## Camera Controls
 
 - WASD — move XZ

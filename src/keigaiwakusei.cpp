@@ -48,6 +48,7 @@ using namespace glm;
 #include "shaderutils.h"
 #include "openglutils.h"
 #include "units/BoxVehicle.h"
+#include "commandline.h"
 
 glm::mat4 sProjection;
 glm::mat4 sView;
@@ -150,13 +151,13 @@ int update(GLFWwindow* window)
 
 
     
-    BoxVehicle boxVehicle;
-    boxVehicle.setPosition(glm::vec3(0.0f, 10.0f, 0.0f));
-    boxVehicle.setTexture(metalTexture);
-
-    BoxVehicle boxVehicle2;
-    boxVehicle2.setPosition(glm::vec3(20.0f, 10.0f, 0.0f));
-    boxVehicle2.setTexture(metalTexture);
+    std::vector<BoxVehicle> vehicles(1000);
+    for (int i = 0; i < 1000; i++) {
+        float x = (i % 10) * 20.0f;
+        float z = (i / 10) * 20.0f;
+        vehicles[i].setPosition(glm::vec3(x, 10.0f, z));
+        vehicles[i].setTexture(metalTexture);
+    }
 
     glm::vec3 sunDir;
     glm::vec3 sunPos;
@@ -314,6 +315,7 @@ int update(GLFWwindow* window)
     float angle = 0;
 
     unsigned long timer = 0;
+    float fps = 0.0f;
 
     do{
         // Clear the screen. It's not mentioned before Tutorial 02, but it can cause flickering, so it's there nonetheless.
@@ -321,6 +323,9 @@ int update(GLFWwindow* window)
 
         // Sun travels a full circle in 10000 ticks; above horizon (day) for first 5000
         timer++;
+        fps = getTimedFPS(fps, timer);
+        printf("\rFPS: %6.1f", fps);
+        fflush(stdout);
         float sunAngle = (float)(timer % 10000) / 10000.0f * 2.0f * 3.14159265f;
         sunDir = glm::vec3(cosf(sunAngle), sinf(sunAngle), 0.0f);
         sunPos = sunDir * 50.0f;
@@ -469,8 +474,7 @@ int update(GLFWwindow* window)
         glDisableVertexAttribArray(3);
 
         // -------------------------------------- Draw cube at (0,10,0) — lighting enabled --------------------------------------
-        boxVehicle.draw();
-        boxVehicle2.draw();
+        for (auto& v : vehicles) v.draw();
 
         // -------------------------------------- Draw sun (no lighting — it is the light source) --------------------------------------
         // Strip translation from view so the sun behaves as a sky object (always same direction, never moves with camera)
@@ -530,15 +534,17 @@ int main(int argc, char* argv[])
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE); // We don't want the old OpenGL
 
     // Open a window and create its OpenGL context
-    GLFWwindow* window; // (In the accompanying source code, this variable is global for simplicity)
+    GLFWwindow* window;
 
-    GLFWmonitor * primary = glfwGetPrimaryMonitor();
-    const GLFWvidmode * mode = glfwGetVideoMode(primary);
+    GLFWmonitor* primary = glfwGetPrimaryMonitor();
 
-
-    window = glfwCreateWindow( 1024, 768, "Keigawakusei", primary, NULL);
+    // -d: small debug window (handy during development); default: fullscreen
+    if (isPresentCommandLineParameter(argc, argv, "-d"))
+        window = glfwCreateWindow(1200, 800, "Keigawakusei", NULL, NULL);
+    else
+        window = glfwCreateWindow(1024, 768, "Keigawakusei", primary, NULL);
     if( window == NULL ){
-        fprintf( stderr, "Failed to open GLFW window. If you have an Intel GPU, they are not 3.3 compatible. Try the 2.1 version of the tutorials.\n" );
+        fprintf( stderr, "Failed to open GLFW window.\n" );
         glfwTerminate();
         return -1;
     }

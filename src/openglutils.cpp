@@ -48,3 +48,16 @@ GLuint loadBMP_custom(const char * imagepath){
     return textureID;
 }
 
+// Same logic as wakuseibokan getTimedFPS but using glfwGetTime() instead of glutGet(GLUT_ELAPSED_TIME)
+float getTimedFPS(float fps, unsigned long timer)
+{
+    static double timebase = 0.0;
+    static unsigned long frame = 0;
+    double time = glfwGetTime();
+    if (time - timebase > 1.0) {
+        fps = (float)(timer - frame) / (float)(time - timebase);
+        timebase = time;
+        frame = timer;
+    }
+    return fps;
+}
