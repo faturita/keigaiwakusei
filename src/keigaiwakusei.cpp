@@ -48,6 +48,7 @@ using namespace glm;
 #include "shaderutils.h"
 #include "openglutils.h"
 #include "units/BoxVehicle.h"
+#include "units/SmokeVehicle.h"
 #include "commandline.h"
 
 glm::mat4 sProjection;
@@ -148,9 +149,11 @@ int update(GLFWwindow* window)
     GLuint lightEnabledID  = glGetUniformLocation(programID, "lightEnabled");
 
     BoxVehicle::init(programID);
+    SmokeVehicle::init();
 
+    //SmokeVehicle smoke;
+    //smoke.setPosition(glm::vec3(50.0f, 0.0f, 50.0f));
 
-    
     std::vector<BoxVehicle> vehicles(1000);
     for (int i = 0; i < 1000; i++) {
         float x = (i % 10) * 20.0f;
@@ -355,6 +358,17 @@ int update(GLFWwindow* window)
         if (glfwGetKey(window, GLFW_KEY_B) == GLFW_PRESS)
             angle -= 0.01f;
 
+        static bool prevX = false, prevY = false, prevZ = false, prevC = false;
+        bool curX = (glfwGetKey(window, GLFW_KEY_X) == GLFW_PRESS);
+        bool curY = (glfwGetKey(window, GLFW_KEY_Y) == GLFW_PRESS);
+        bool curZ = (glfwGetKey(window, GLFW_KEY_Z) == GLFW_PRESS);
+        bool curC = (glfwGetKey(window, GLFW_KEY_C) == GLFW_PRESS);
+        //if (curX && !prevX) smoke.triggerSource();
+        //if (curY && !prevY) smoke.triggerForceY();   // Y key → Y-axis force (upward)
+        //if (curZ && !prevZ) smoke.triggerForceZ();   // Z key → Z-axis force
+        //if (curC && !prevC) smoke.triggerForceX();   // C key → X-axis force
+        prevX = curX; prevY = curY; prevZ = curZ; prevC = curC;
+
         glm::mat4 rot = glm::rotate(glm::mat4(1.0f), angle, glm::vec3(0,1,0));
         glm::vec3 rotated = glm::vec3(rot * glm::vec4(cameraTarget, 1.0f));
 
@@ -475,6 +489,10 @@ int update(GLFWwindow* window)
 
         // -------------------------------------- Draw cube at (0,10,0) — lighting enabled --------------------------------------
         for (auto& v : vehicles) v.draw();
+
+        // -------------------------------------- Smoke at (50,0,50) --------------------------------------
+        //smoke.update();
+        //smoke.draw();
 
         // -------------------------------------- Draw sun (no lighting — it is the light source) --------------------------------------
         // Strip translation from view so the sun behaves as a sky object (always same direction, never moves with camera)
