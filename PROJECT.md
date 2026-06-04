@@ -83,6 +83,21 @@ fast enough for real-time.
 
 ## Camera Controls
 
-- WASD — move XZ
+- A/D — strafe X
 - Q/E — move Y
+- R/F — move forward/backward (global Z)
 - V/B — rotate (yaw)
+- W/S — rotate (pitch / declination, camera X axis)
+
+## Sky UV Calibration
+
+To make the sky appear world-fixed, the UV offset per radian of camera rotation must be:
+
+    offset_h = -angle    * 0.5 / tan(HFOV/2)    where tan(HFOV/2) = tan(VFOV/2) * aspect
+    offset_v =  declAngle * 0.5 / tan(VFOV/2)
+
+Derived from perspective: a point at infinity at screen center moves to NDC = -Δ/tan(half_FOV)
+after rotating by Δ; the UV formula UV = pos*0.5 + offset requires Δoffset = 0.5*Δ/tan(half_FOV).
+
+With VFOV=45°, aspect=4/3: sky_h ≈ 0.905, sky_v ≈ 1.207, ratio = 4/3 (the aspect ratio).
+The sign difference (- for yaw, + for pitch) is empirical per texture orientation.

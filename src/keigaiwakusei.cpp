@@ -311,11 +311,11 @@ int update(GLFWwindow* window)
     // Or, for an ortho camera :
     //glm::mat4 Projection = glm::ortho(-10.0f,10.0f,-10.0f,10.0f,0.0f,100.0f); // In world coordinates
 
-    glm::vec3 cameraPos   = glm::vec3(0.0f, 5.0f, -60.0f);
-    glm::vec3 cameraTarget= glm::vec3(0.0f, 0.0f, 1.0f);
-    glm::vec3 cameraUp    = glm::vec3(0.0f, 1.0f, 0.0f);
+    glm::vec3 cameraPos = glm::vec3(0.0f, 5.0f, -60.0f);
+    glm::vec3 cameraUp  = glm::vec3(0.0f, 1.0f, 0.0f);
 
     float angle = 0;
+    float declAngle = 0.0f;
 
     unsigned long timer = 0;
     float fps = 0.0f;
@@ -340,17 +340,17 @@ int update(GLFWwindow* window)
         if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
             cameraPos -= glm::vec3(cameraSpeed, 0.0f, 0.0f);
         if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
-            cameraPos -= glm::vec3(0.0f, 0.0f, cameraSpeed);
+            declAngle += 0.01f;
         if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
-            cameraPos += glm::vec3(0.0f, 0.0f, cameraSpeed);
+            declAngle -= 0.01f;
         if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS)
             cameraPos += glm::vec3(0.0f, cameraSpeed, 0.0f);
         if (glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS)
             cameraPos -= glm::vec3(0.0f, cameraSpeed, 0.0f);
         if (glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS)
-            cameraSpeed += 1.0f;
+            cameraPos -= glm::vec3(0.0f, 0.0f, cameraSpeed);
         if (glfwGetKey(window, GLFW_KEY_F) == GLFW_PRESS)
-            cameraSpeed -= 1.0f;
+            cameraPos += glm::vec3(0.0f, 0.0f, cameraSpeed);
 
 
         if (glfwGetKey(window, GLFW_KEY_V) == GLFW_PRESS)
@@ -369,8 +369,7 @@ int update(GLFWwindow* window)
         //if (curC && !prevC) smoke.triggerForceX();   // C key → X-axis force
         prevX = curX; prevY = curY; prevZ = curZ; prevC = curC;
 
-        glm::mat4 rot = glm::rotate(glm::mat4(1.0f), angle, glm::vec3(0,1,0));
-        glm::vec3 rotated = glm::vec3(rot * glm::vec4(cameraTarget, 1.0f));
+        glm::vec3 rotated = glm::vec3(sinf(angle) * cosf(declAngle), sinf(declAngle), cosf(angle) * cosf(declAngle));
 
         glm::mat4 View = glm::lookAt(
             cameraPos,    // Camera position
@@ -389,11 +388,11 @@ int update(GLFWwindow* window)
         sLightEnabled = objectLightEnabled;
 
         // -------------------------------------- Draw sky --------------------------------------
-        // Azimuth/declination of camera forward → UV scroll offset (matches original drawSky trick)
-        float azimuth = atan2f(rotated.x, rotated.z);
-        float declination = asinf(glm::clamp(rotated.y, -1.0f, 1.0f));
-        float offset_h = -azimuth / (2.0f * 3.14159265f);
-        float offset_v = -declination / (2.0f * 3.14159265f);
+        // sky UV: 0.5/tan(half_fov) derived from perspective — makes sky world-fixed at screen center
+        static const float sky_h = 0.5f / (tanf(glm::radians(22.5f)) * (4.0f / 3.0f)); // 0.5/tan(HFOV/2)
+        static const float sky_v = 0.5f / tanf(glm::radians(22.5f));                    // 0.5/tan(VFOV/2)
+        float offset_h = -angle * sky_h;
+        float offset_v = declAngle * sky_v;
 
         glUseProgram(skyProgramID);
         glUniform2f(skyUVOffsetID, offset_h, offset_v);
