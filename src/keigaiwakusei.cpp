@@ -140,7 +140,8 @@ int update(GLFWwindow* window)
     GLuint programID = LoadShaders( "shaders/basic_vertex.glsl", "shaders/basic_fragment.glsl" );
 
 
-    GLuint floorTexture = loadBMP_custom("textures/sea.bmp");
+    GLuint floorTexture = loadBMP_custom("textures/reflection.bmp");
+    GLuint grassTexture = loadBMP_custom("textures/grass.bmp");
     GLuint metalTexture = loadBMP_custom("textures/metal.bmp");
     GLuint venusTexture = loadBMP_custom("textures/venus.bmp");
     GLuint MatrixID = glGetUniformLocation(programID, "MVP");
@@ -425,6 +426,25 @@ int update(GLFWwindow* window)
 
         glVertexAttrib1f(2, 1.0f);
         glVertexAttrib3f(3, 0.0f, 1.0f, 0.0f);  // floor normal always up
+        glEnableVertexAttribArray(0);
+        glEnableVertexAttribArray(1);
+        glBindBuffer(GL_ARRAY_BUFFER, vertexbuffer);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)0);
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3*sizeof(float)));
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        glDisableVertexAttribArray(0);
+        glDisableVertexAttribArray(1);
+
+        // -------------------------------------- Draw seabed --------------------------------------
+        Model = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -100.0f, 0.0f));
+        mvp = Projection * View * Model;
+        glUniformMatrix4fv(MatrixID, 1, GL_FALSE, &mvp[0][0]);
+
+        glBindTexture(GL_TEXTURE_2D, grassTexture);
+        glUniform1i(texID, 0);
+
+        glVertexAttrib1f(2, 1.0f);
+        glVertexAttrib3f(3, 0.0f, 1.0f, 0.0f);
         glEnableVertexAttribArray(0);
         glEnableVertexAttribArray(1);
         glBindBuffer(GL_ARRAY_BUFFER, vertexbuffer);
