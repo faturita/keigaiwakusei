@@ -1,4 +1,4 @@
-# PROJECT.md — galacticgun
+# PROJECT.md — keigaiwakusei (formerly galacticgun)
 This file is maintained by Claude. It contains project-specific technical context.
 
 ## Performance Objective
@@ -51,7 +51,39 @@ Stride for 3DS model VBOs: 6 floats (brightness packed after UV).
 - `textures/saturn.bmp` — sky background
 - `textures/metal.bmp` — 3DS models and cube
 
-## Future: Tessendorf Ocean Waves
+## Current State (2026-06-04)
+
+### Ocean floor — DONE (Gerstner waves)
+The flat floor quad has been replaced with a Gerstner wave ocean:
+- **Grid**: 128×128 quads (98304 triangles), centered on camera via `cameraXZ` uniform each frame.
+  Each cell ≈ 7 units wide; covers full horizon (450 units).
+- **Shaders**: `shaders/ocean_vertex.glsl` + `shaders/ocean_fragment.glsl`
+- **8 Gerstner waves**: dominant swell (amp=3, wavelength≈78u) down to small cross-chop.
+  Wave vectors defined as `direction * frequency`. `wavePhases` uploaded once at startup.
+- **LOD**: displacement fades smoothstep(200, 380) so far ocean is flat — no wasted GPU.
+- **Normals**: analytical (from Gerstner derivative), not finite differences.
+- **Fragment**: Fresnel + Blinn-Phong specular + `reflection.bmp` sampled with normal-perturbed UV.
+- **Time**: `(float)timer * 0.05f` — wave speed ≈ 3 world-units/sec, swell period ≈ 26 sec.
+
+### Seabed — DONE
+- Drawn at Y = -100, uses `textures/grass.bmp`.
+- Purpose: islands will rise from this in the future.
+- Uses the old 2-triangle flat quad + `basic_vertex/fragment.glsl` (programID).
+- Seabed draw block is now self-contained (calls `glUseProgram(programID)` explicitly).
+
+### Textures in use
+- `textures/reflection.bmp` — ocean surface (replaced sea.bmp)
+- `textures/grass.bmp`      — seabed
+- `textures/saturn.bmp`     — sky
+- `textures/metal.bmp`      — 3DS models and vehicles
+- `textures/venus.bmp`      — sun billboard
+
+### Next steps (planned)
+- Tessendorf FFT-based waves (upgrade from Gerstner) — reference in `../tessendorf-ocean-waves/`
+- Islands: raise seabed geometry toward water surface to create land masses
+- Many units fighting simultaneously (original performance objective)
+
+## Future: Tessendorf Ocean Waves (full FFT)
 
 **Goal:** Replace the flat sea floor with a real-time Tessendorf ocean simulation.
 

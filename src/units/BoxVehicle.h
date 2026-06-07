@@ -14,6 +14,8 @@ public:
     void setModel(const std::string& modelName);
     void draw();
 
+	void getViewPort(glm::vec3 &Up, glm::vec3 &position, glm::vec3 &forward);
+
     static void init(GLuint programID);
 
 protected:

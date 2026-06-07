@@ -255,6 +255,64 @@ int update(GLFWwindow* window)
     glBindBuffer(GL_ARRAY_BUFFER, vertexbuffer);
     glBufferData(GL_ARRAY_BUFFER, sizeof(floorVertices), floorVertices, GL_STATIC_DRAW);
 
+    // Ocean grid: 128x128 quads centered at origin; vertex shader shifts by cameraXZ each frame
+    const int OCEAN_N = 128;
+    const float OCEAN_CELL = 2.0f * (float)horizon / (float)OCEAN_N;
+    std::vector<float> oceanGridVerts;
+    oceanGridVerts.reserve(OCEAN_N * OCEAN_N * 6 * 3);
+    for (int oz = 0; oz < OCEAN_N; oz++) {
+        for (int ox = 0; ox < OCEAN_N; ox++) {
+            float gx0 = (ox - OCEAN_N / 2) * OCEAN_CELL;
+            float gx1 = gx0 + OCEAN_CELL;
+            float gz0 = (oz - OCEAN_N / 2) * OCEAN_CELL;
+            float gz1 = gz0 + OCEAN_CELL;
+            oceanGridVerts.insert(oceanGridVerts.end(), {gx0,0.f,gz0, gx1,0.f,gz0, gx1,0.f,gz1});
+            oceanGridVerts.insert(oceanGridVerts.end(), {gx0,0.f,gz0, gx1,0.f,gz1, gx0,0.f,gz1});
+        }
+    }
+    const int oceanVertCount = OCEAN_N * OCEAN_N * 6;
+
+    GLuint oceanVBO;
+    glGenBuffers(1, &oceanVBO);
+    glBindBuffer(GL_ARRAY_BUFFER, oceanVBO);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(oceanGridVerts.size() * sizeof(float)), oceanGridVerts.data(), GL_STATIC_DRAW);
+
+    GLuint oceanProgramID    = LoadShaders("shaders/ocean_vertex.glsl", "shaders/ocean_fragment.glsl");
+    GLuint oceanMVP_ID       = glGetUniformLocation(oceanProgramID, "MVP");
+    GLuint oceanCameraXZ_ID  = glGetUniformLocation(oceanProgramID, "cameraXZ");
+    GLuint oceanCameraPos_ID = glGetUniformLocation(oceanProgramID, "cameraPos");
+    GLuint oceanSunDir_ID    = glGetUniformLocation(oceanProgramID, "sunDir");
+    GLuint oceanTime_ID      = glGetUniformLocation(oceanProgramID, "currentTime");
+    GLuint oceanTex_ID       = glGetUniformLocation(oceanProgramID, "reflectionTex");
+
+    // 8 Gerstner waves: direction, amplitude, spatial frequency, phase
+    // waveVector = direction * frequency  (encodes both direction and wavenumber)
+    struct WaveDef { float dx, dz, amp, freq, phase; };
+    static const WaveDef waveDefs[8] = {
+        { 1.0f,  0.0f,  1.5f, 0.08f, 0.00f },
+        { 0.7f,  0.7f,  1.0f, 0.12f, 1.20f },
+        { 0.0f,  1.0f,  0.75f, 0.16f, 2.40f },
+        {-0.7f,  0.7f,  0.5f, 0.20f, 0.80f },
+        { 0.9f,  0.4f,  0.35f, 0.24f, 1.60f },
+        {-0.4f,  0.9f,  0.25f, 0.27f, 0.40f },
+        { 0.5f, -0.9f,  0.15f, 0.30f, 3.00f },
+        {-0.9f, -0.4f,  0.10f, 0.33f, 2.00f },
+    };
+    float wv2f[16], amps[8], freqs[8], phs[8];
+    for (int i = 0; i < 8; i++) {
+        wv2f[i*2]   = waveDefs[i].dx * waveDefs[i].freq;
+        wv2f[i*2+1] = waveDefs[i].dz * waveDefs[i].freq;
+        amps[i]     = waveDefs[i].amp;
+        freqs[i]    = waveDefs[i].freq;
+        phs[i]      = waveDefs[i].phase;
+    }
+    glUseProgram(oceanProgramID);
+    glUniform1i (glGetUniformLocation(oceanProgramID, "numWaves"),    8);
+    glUniform2fv(glGetUniformLocation(oceanProgramID, "waveVectors"), 8, wv2f);
+    glUniform1fv(glGetUniformLocation(oceanProgramID, "amplitudes"),  8, amps);
+    glUniform1fv(glGetUniformLocation(oceanProgramID, "frequencies"), 8, freqs);
+    glUniform1fv(glGetUniformLocation(oceanProgramID, "wavePhases"),  8, phs);
+
     // pos(3) + uv(2) + normal(3) = 8 floats per vertex; brightness set constant via glVertexAttrib1f
     static const GLfloat cubeVertices[] = {
         // Front (z=+5), normal=(0,0,1)
@@ -409,40 +467,39 @@ int update(GLFWwindow* window)
         glDisableVertexAttribArray(0);
         glDepthFunc(GL_LESS);
 
-        // -------------------------------------- Draw floor --------------------------------------
-        glUseProgram(programID);
+        // -------------------------------------- Draw ocean (Gerstner waves) --------------------------------------
         glm::mat4 Model = glm::mat4(1.0f);
-        glm::mat4 mvp = Projection * View * Model;
-        glUniformMatrix4fv(MatrixID, 1, GL_FALSE, &mvp[0][0]);
+        glm::mat4 mvp   = Projection * View * Model;
         glm::mat3 identityNM(1.0f);
-        glUniformMatrix3fv(normalMatrixID, 1, GL_FALSE, &identityNM[0][0]);
-        glUniform3fv(lightDirID, 1, &sunDir[0]);
-        glUniform1f(lightEnabledID, objectLightEnabled);
 
+        glUseProgram(oceanProgramID);
+        glm::mat4 oceanMVP = Projection * View;
+        glUniformMatrix4fv(oceanMVP_ID,  1, GL_FALSE, &oceanMVP[0][0]);
+        glUniform2f(oceanCameraXZ_ID,  cameraPos.x, cameraPos.z);
+        glUniform3fv(oceanCameraPos_ID, 1, &cameraPos[0]);
+        glUniform3fv(oceanSunDir_ID,    1, &sunDir[0]);
+        glUniform1f(oceanTime_ID, (float)timer * 0.05f);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, floorTexture);
-        GLuint texID = glGetUniformLocation(programID, "myTextureSampler");
-        glUniform1i(texID, 0);
-
-        glVertexAttrib1f(2, 1.0f);
-        glVertexAttrib3f(3, 0.0f, 1.0f, 0.0f);  // floor normal always up
+        glUniform1i(oceanTex_ID, 0);
         glEnableVertexAttribArray(0);
-        glEnableVertexAttribArray(1);
-        glBindBuffer(GL_ARRAY_BUFFER, vertexbuffer);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)0);
-        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3*sizeof(float)));
-        glDrawArrays(GL_TRIANGLES, 0, 6);
+        glBindBuffer(GL_ARRAY_BUFFER, oceanVBO);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
+        glDrawArrays(GL_TRIANGLES, 0, oceanVertCount);
         glDisableVertexAttribArray(0);
-        glDisableVertexAttribArray(1);
 
         // -------------------------------------- Draw seabed --------------------------------------
+        glUseProgram(programID);
         Model = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -100.0f, 0.0f));
-        mvp = Projection * View * Model;
-        glUniformMatrix4fv(MatrixID, 1, GL_FALSE, &mvp[0][0]);
-
+        mvp   = Projection * View * Model;
+        glUniformMatrix4fv(MatrixID,      1, GL_FALSE, &mvp[0][0]);
+        glUniformMatrix3fv(normalMatrixID, 1, GL_FALSE, &identityNM[0][0]);
+        glUniform3fv(lightDirID,  1, &sunDir[0]);
+        glUniform1f(lightEnabledID, objectLightEnabled);
+        GLuint texID = glGetUniformLocation(programID, "myTextureSampler");
+        glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, grassTexture);
         glUniform1i(texID, 0);
-
         glVertexAttrib1f(2, 1.0f);
         glVertexAttrib3f(3, 0.0f, 1.0f, 0.0f);
         glEnableVertexAttribArray(0);
